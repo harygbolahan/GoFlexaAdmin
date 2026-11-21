@@ -1,20 +1,30 @@
-import { Button } from "@/components/ui/button"
+import * as React from "react"
+import { AdminShell } from "@/components/layout/admin-shell"
+import { OverviewSection } from "@/components/sections/overview"
+import { OrdersSection } from "@/components/sections/orders"
+import { UsersSection } from "@/components/sections/users"
+import { PricingSection } from "@/components/sections/pricing"
+import { LabSection } from "@/components/sections/lab"
 
 export function App() {
+  // The topbar search filters the orders table.
+  const [ordersQuery, setOrdersQuery] = React.useState("")
+
+  const handleSearch = (q: string) => {
+    setOrdersQuery(q)
+    document
+      .getElementById("orders")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
   return (
-    <div className="flex min-h-svh p-6">
-      <div className="flex max-w-md min-w-0 flex-col gap-4 text-sm leading-loose">
-        <div>
-          <h1 className="font-medium">Project ready!</h1>
-          <p>You may now add components and start building.</p>
-          <p>We&apos;ve already added the button component for you.</p>
-          <Button className="mt-2">Button</Button>
-        </div>
-        <div className="font-mono text-xs text-muted-foreground">
-          (Press <kbd>d</kbd> to toggle dark mode)
-        </div>
-      </div>
-    </div>
+    <AdminShell onSearch={handleSearch}>
+      <OverviewSection />
+      <OrdersSection query={ordersQuery} onQueryChange={setOrdersQuery} />
+      <UsersSection />
+      <PricingSection />
+      <LabSection />
+    </AdminShell>
   )
 }
 
