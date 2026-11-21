@@ -25,12 +25,14 @@ import {
   Switch,
   Textarea,
 } from "@/components/ui/kit"
-import { SectionTitle } from "@/components/sections/overview"
+import { PageHeader } from "@/components/ui/page"
+import { usePageTitle } from "@/lib/hooks"
 
 type Dialog = "announce" | "success" | "panel" | "large" | null
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
-export function LabSection() {
+export function LabPage() {
+  usePageTitle("UI lab")
   const toast = useToast()
   const confirm = useConfirm()
   const [dialog, setDialog] = React.useState<Dialog>(null)
@@ -70,8 +72,8 @@ export function LabSection() {
       .catch(() => undefined)
 
   return (
-    <section id="lab" className="scroll-mt-24 space-y-5">
-      <SectionTitle
+    <div className="space-y-6">
+      <PageHeader
         title="Notifications & dialogs"
         description="The custom toast and modal system used across the admin."
       />
@@ -281,7 +283,7 @@ export function LabSection() {
           ))}
         </div>
       </Modal>
-    </section>
+    </div>
   )
 }
 

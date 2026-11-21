@@ -1,23 +1,33 @@
 import * as React from "react"
+import { Link } from "react-router-dom"
 import {
+  AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  Banknote,
+  ChevronRight,
   DollarSign,
   LifeBuoy,
+  RefreshCcw,
   ShoppingCart,
   Users,
 } from "lucide-react"
 import { Card, CardHeader, Segmented } from "@/components/ui/kit"
-import {
-  ACTIVITY,
-  REVENUE_30D,
-  REVENUE_BY_SERVICE,
-  serviceLabel,
-} from "@/data/mock"
+import { PageHeader } from "@/components/ui/page"
+import { verticalLabel } from "@/data/common"
+import { ACTIVITY, REVENUE_30D, REVENUE_BY_SERVICE } from "@/data/dashboard"
+import { DEPOSITS } from "@/data/finance"
+import { ORDERS } from "@/data/orders"
+import { PROVIDERS } from "@/data/catalog"
+import { REPLACEMENTS, TICKETS } from "@/data/support"
+import { usePageTitle } from "@/lib/hooks"
 import { num, shortDate, usd, usdRound } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-export function OverviewSection() {
+const LOW_BALANCE_USD = 50
+
+export function DashboardPage() {
+  usePageTitle("Dashboard")
   const [range, setRange] = React.useState<"7d" | "30d">("30d")
   const series = range === "7d" ? REVENUE_30D.slice(-7) : REVENUE_30D
 
@@ -45,7 +55,7 @@ export function OverviewSection() {
     },
     {
       label: "Open tickets",
-      value: "7",
+      value: String(TICKETS.filter((t) => t.status !== "closed").length),
       delta: -22,
       icon: LifeBuoy,
       invert: true,
@@ -53,11 +63,11 @@ export function OverviewSection() {
   ]
 
   return (
-    <section id="overview" className="scroll-mt-24 space-y-5">
-      <SectionTitle
-        title="Overview"
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
         description="How the marketplace is performing."
-        action={
+        actions={
           <Segmented
             label="Date range"
             value={range}
@@ -96,53 +106,58 @@ export function OverviewSection() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader
-          title="Recent activity"
-          description="Admin and system events"
-        />
-        <ul className="divide-y px-5 pb-2">
-          {ACTIVITY.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 py-3">
-              <span
-                className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  a.tone === "success" && "bg-success",
-                  a.tone === "info" && "bg-info",
-                  a.tone === "warning" && "bg-warning",
-                  a.tone === "danger" && "bg-destructive"
-                )}
-              />
-              <p className="min-w-0 flex-1 truncate text-sm">{a.text}</p>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {a.time}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </section>
-  )
-}
-
-export function SectionTitle({
-  title,
-  description,
-  action,
-}: {
-  title: string
-  description?: string
-  action?: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 className="font-heading text-2xl font-semibold">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
-        )}
+      <div className="grid gap-4 lg:grid-cols-5">
+        <NeedsAttention />
+        <Card className="lg:col-span-3">
+          <CardHeader
+            title="Recent activity"
+            description="Admin and system events"
+            action={
+              <Link
+                to="/audit-logs"
+                className="text-[13px] font-medium text-primary hover:underline"
+              >
+                Audit log
+              </Link>
+            }
+          />
+          <ul className="divide-y px-5 pb-2">
+            {ACTIVITY.map((a) => {
+              const row = (
+                <>
+                  <span
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      a.tone === "success" && "bg-success",
+                      a.tone === "info" && "bg-info",
+                      a.tone === "warning" && "bg-warning",
+                      a.tone === "danger" && "bg-destructive"
+                    )}
+                  />
+                  <p className="min-w-0 flex-1 truncate text-sm">{a.text}</p>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {a.time}
+                  </span>
+                </>
+              )
+              return (
+                <li key={a.id}>
+                  {a.to ? (
+                    <Link
+                      to={a.to}
+                      className="flex items-center gap-3 py-3 transition-colors hover:text-primary"
+                    >
+                      {row}
+                    </Link>
+                  ) : (
+                    <div className="flex items-center gap-3 py-3">{row}</div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
       </div>
-      {action}
     </div>
   )
 }
@@ -189,6 +204,84 @@ function StatCard({
           vs previous period
         </span>
       </p>
+    </Card>
+  )
+}
+
+/* ---------------------------- Needs attention ------------------------------ */
+
+function NeedsAttention() {
+  const items = [
+    {
+      label: "Orders needing review",
+      count: ORDERS.filter((o) => o.status === "needs_review").length,
+      to: "/orders?status=needs_review",
+      icon: ShoppingCart,
+    },
+    {
+      label: "Deposits needing review",
+      count: DEPOSITS.filter((d) => d.status === "needs_review").length,
+      to: "/deposits?status=needs_review",
+      icon: Banknote,
+    },
+    {
+      label: "Tickets waiting on us",
+      count: TICKETS.filter(
+        (t) => t.status === "awaiting_staff" || t.status === "open"
+      ).length,
+      to: "/support",
+      icon: LifeBuoy,
+    },
+    {
+      label: "Open replacements",
+      count: REPLACEMENTS.filter(
+        (r) => r.status === "open" || r.status === "supplier_pending"
+      ).length,
+      to: "/accounts/replacements",
+      icon: RefreshCcw,
+    },
+    {
+      label: "Suppliers with low balance",
+      count: PROVIDERS.filter(
+        (p) =>
+          p.balance?.currency === "USD" && p.balance.amount < LOW_BALANCE_USD
+      ).length,
+      to: "/providers",
+      icon: AlertTriangle,
+    },
+  ]
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader
+        title="Needs attention"
+        description="Work waiting for a person"
+      />
+      <ul className="divide-y px-2 pb-2">
+        {items.map((i) => (
+          <li key={i.label}>
+            <Link
+              to={i.to}
+              className="flex items-center gap-3 rounded-lg px-3 py-3 text-sm transition-colors hover:bg-muted/50"
+            >
+              <span
+                className={cn(
+                  "flex size-8 items-center justify-center rounded-lg",
+                  i.count > 0
+                    ? "bg-warning/15 text-warning"
+                    : "bg-muted text-muted-foreground"
+                )}
+              >
+                <i.icon className="size-4" />
+              </span>
+              <span className="flex-1">{i.label}</span>
+              <span className="font-heading text-base font-semibold tabular-nums">
+                {i.count}
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }
@@ -373,7 +466,7 @@ function ServiceBreakdown() {
               className="size-2.5 shrink-0 rounded-full"
               style={{ background: colors[i] }}
             />
-            <span className="flex-1 truncate">{serviceLabel(r.key)}</span>
+            <span className="flex-1 truncate">{verticalLabel(r.key)}</span>
             <span className="font-medium">{usdRound(r.value)}</span>
             <span className="w-10 text-right text-xs text-muted-foreground">
               {Math.round((r.value / total) * 100)}%

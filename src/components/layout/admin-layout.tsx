@@ -1,18 +1,15 @@
 import * as React from "react"
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
   Bell,
-  BellRing,
-  LayoutDashboard,
   LogOut,
   Menu as MenuIcon,
   Moon,
   Search,
+  ScrollText,
   ShieldCheck,
-  ShoppingCart,
-  SlidersHorizontal,
   Sun,
   UserCog,
-  Users,
   X,
 } from "lucide-react"
 import { BrandLogo } from "@/components/brand-logo"
@@ -26,50 +23,27 @@ import {
   MenuSeparator,
   Popover,
 } from "@/components/ui/kit"
-import { NOTIFICATIONS } from "@/data/mock"
-import { initials } from "@/lib/format"
+import { Badge } from "@/components/ui/kit"
+import { Avatar } from "@/components/ui/page"
+import { useAuth } from "@/auth/auth"
+import { isNavActive, NAV_GROUPS } from "@/components/layout/nav"
+import { NOTIFICATIONS } from "@/data/dashboard"
 import { cn } from "@/lib/utils"
 
-export const NAV = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "orders", label: "Orders", icon: ShoppingCart },
-  { id: "users", label: "Users", icon: Users },
-  { id: "pricing", label: "Pricing & settings", icon: SlidersHorizontal },
-  { id: "lab", label: "Notifications & dialogs", icon: BellRing },
-] as const
-
-const ADMIN = { name: "Mubarak Oyekanmi", email: "admin@goflexa.co" }
-
-export function AdminShell({
-  onSearch,
-  children,
-}: {
-  onSearch: (query: string) => void
-  children: React.ReactNode
-}) {
+export function AdminLayout() {
+  const { pathname } = useLocation()
+  const { user } = useAuth()
   const [navOpen, setNavOpen] = React.useState(false)
-  const [active, setActive] = React.useState<string>(NAV[0].id)
+  const [lastPath, setLastPath] = React.useState(pathname)
 
-  // Highlight the sidebar item for the section currently in view.
+  // Every route is its own page: close the mobile menu and start at the top.
+  if (pathname !== lastPath) {
+    setLastPath(pathname)
+    setNavOpen(false)
+  }
   React.useEffect(() => {
-    const sections = NAV.map((n) => document.getElementById(n.id)).filter(
-      (el): el is HTMLElement => el !== null
-    )
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((e) => e.isIntersecting)
-        if (visible.length) {
-          visible.sort(
-            (a, b) => a.boundingClientRect.top - b.boundingClientRect.top
-          )
-          setActive(visible[0].target.id)
-        }
-      },
-      { rootMargin: "-20% 0px -65% 0px" }
-    )
-    sections.forEach((s) => observer.observe(s))
-    return () => observer.disconnect()
-  }, [])
+    window.scrollTo({ top: 0 })
+  }, [pathname])
 
   React.useEffect(() => {
     if (!navOpen) return
@@ -78,9 +52,10 @@ export function AdminShell({
     return () => window.removeEventListener("keydown", onKey)
   }, [navOpen])
 
+  const isAdmin = user?.role === "admin"
+
   return (
     <div className="min-h-svh">
-      {/* Sidebar */}
       {navOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] lg:hidden"
@@ -94,10 +69,10 @@ export function AdminShell({
           navOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="flex h-16 items-center justify-between px-5">
-          <a href="#overview" aria-label="GoFlexa Admin home">
+        <div className="flex h-16 shrink-0 items-center justify-between px-5">
+          <Link to="/" aria-label="GoFlexa Admin home">
             <BrandLogo variant="dark" className="h-8" />
-          </a>
+          </Link>
           <button
             type="button"
             aria-label="Close menu"
@@ -108,54 +83,62 @@ export function AdminShell({
           </button>
         </div>
 
-        <p className="px-5 pt-3 pb-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/45 uppercase">
-          Admin console
-        </p>
         <nav
-          aria-label="Sections"
-          className="flex-1 space-y-0.5 overflow-y-auto px-3"
+          aria-label="Admin sections"
+          className="flex-1 scrollbar-thin space-y-3 overflow-y-auto px-3 pt-1 pb-3"
         >
-          {NAV.map(({ id, label, icon: Icon }) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              onClick={() => {
-                setActive(id)
-                setNavOpen(false)
-              }}
-              aria-current={active === id ? "true" : undefined}
-              className={cn(
-                "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/60",
-                active === id
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm shadow-primary/30"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              )}
-            >
-              <Icon className="size-[18px] shrink-0" />
-              {label}
-            </a>
-          ))}
+          {NAV_GROUPS.map((group) => {
+            const items = group.items.filter((i) => isAdmin || !i.adminOnly)
+            if (items.length === 0) return null
+            return (
+              <div key={group.title}>
+                <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-sidebar-foreground/45 uppercase">
+                  {group.title}
+                </p>
+                <div className="space-y-0.5">
+                  {items.map((item) => {
+                    const active = isNavActive(item, pathname)
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring/60",
+                          active
+                            ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm shadow-primary/30"
+                            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                        )}
+                      >
+                        <item.icon className="size-[18px] shrink-0" />
+                        {item.label}
+                      </Link>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
         </nav>
 
-        <div className="m-3 rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-3.5">
+        <div className="m-3 mt-0 shrink-0 rounded-xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-2.5">
           <div className="flex items-center gap-2 text-[13px] font-medium">
             <ShieldCheck className="size-4 text-success" />
             Demo data
           </div>
-          <p className="mt-1 text-xs leading-4 text-sidebar-foreground/55">
-            This page shows sample records. Connect it to the GoFlexa backend
-            API for live data.
+          <p className="mt-0.5 text-xs leading-4 text-sidebar-foreground/55">
+            Sample records. Nothing is saved.
           </p>
         </div>
       </aside>
 
       <div className="lg:pl-64">
-        <Topbar onMenu={() => setNavOpen(true)} onSearch={onSearch} />
-        <main className="mx-auto w-full max-w-7xl space-y-10 px-4 py-6 sm:px-6 lg:py-8">
-          {children}
+        <Topbar onMenu={() => setNavOpen(true)} />
+        <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
+          <Outlet />
         </main>
         <footer className="mx-auto max-w-7xl px-4 pb-8 text-xs text-muted-foreground sm:px-6">
-          GoFlexa Admin · sample page
+          GoFlexa Admin · demo build
         </footer>
       </div>
     </div>
@@ -164,13 +147,8 @@ export function AdminShell({
 
 /* -------------------------------- Topbar ---------------------------------- */
 
-function Topbar({
-  onMenu,
-  onSearch,
-}: {
-  onMenu: () => void
-  onSearch: (q: string) => void
-}) {
+function Topbar({ onMenu }: { onMenu: () => void }) {
+  const navigate = useNavigate()
   const [query, setQuery] = React.useState("")
   const inputRef = React.useRef<HTMLInputElement>(null)
 
@@ -208,7 +186,8 @@ function Topbar({
         className="relative max-w-md flex-1"
         onSubmit={(e) => {
           e.preventDefault()
-          onSearch(query.trim())
+          const q = query.trim()
+          navigate(q ? `/orders?q=${encodeURIComponent(q)}` : "/orders")
         }}
       >
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -303,76 +282,95 @@ function NotificationsMenu() {
         </button>
       </div>
       <ul className="max-h-80 scrollbar-thin divide-y overflow-y-auto">
-        {items.map((n) => (
-          <li
-            key={n.id}
-            className={cn("flex gap-3 px-4 py-3", n.unread && "bg-primary/5")}
-          >
-            <span
+        {items.slice(0, 4).map((n) => (
+          <li key={n.id}>
+            <Link
+              to={n.to ?? "/notifications"}
               className={cn(
-                "mt-1.5 size-2 shrink-0 rounded-full",
-                TONE_DOT[n.tone]
+                "flex gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
+                n.unread && "bg-primary/5"
               )}
-            />
-            <div className="min-w-0">
-              <p className="text-[13px] leading-5 font-semibold">{n.title}</p>
-              <p className="text-[13px] leading-[18px] text-muted-foreground">
-                {n.body}
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground/80">
-                {n.time}
-              </p>
-            </div>
+            >
+              <span
+                className={cn(
+                  "mt-1.5 size-2 shrink-0 rounded-full",
+                  TONE_DOT[n.tone]
+                )}
+              />
+              <div className="min-w-0">
+                <p className="text-[13px] leading-5 font-semibold">{n.title}</p>
+                <p className="line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">
+                  {n.body}
+                </p>
+                <p className="mt-1 text-[11px] text-muted-foreground/80">
+                  {n.time}
+                </p>
+              </div>
+            </Link>
           </li>
         ))}
       </ul>
+      <Link
+        to="/notifications"
+        className="block border-t px-4 py-2.5 text-center text-[13px] font-medium text-primary hover:bg-muted/50"
+      >
+        View all notifications
+      </Link>
     </Popover>
   )
 }
 
 function AccountMenu() {
+  const { user, isAdmin, signOut } = useAuth()
+  const navigate = useNavigate()
   const toast = useToast()
   const confirm = useConfirm()
 
-  const signOut = async () => {
+  if (!user) return null
+
+  const handleSignOut = async () => {
     const ok = await confirm({
       title: "Sign out of GoFlexa Admin?",
       description: "You will need to sign in again to manage orders and users.",
       confirmLabel: "Sign out",
     })
-    if (ok)
-      toast.info("Signed out", "This is a demo, so nothing actually changed.")
+    if (!ok) return
+    signOut()
+    navigate("/login", { replace: true })
+    toast.info("Signed out", "See you soon.")
   }
 
   return (
     <DropdownMenu
       triggerLabel="Account menu"
-      triggerClassName="ml-1 flex size-9 items-center justify-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-      trigger={initials(ADMIN.name)}
+      triggerClassName="ml-1 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
+      trigger={
+        <Avatar
+          name={user.name}
+          className="bg-primary text-primary-foreground dark:bg-primary dark:text-primary-foreground"
+        />
+      }
     >
       <div className="px-2.5 pt-1.5 pb-2">
-        <p className="text-sm font-semibold">{ADMIN.name}</p>
-        <p className="text-xs text-muted-foreground">{ADMIN.email}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-semibold">{user.name}</p>
+          <Badge tone={isAdmin ? "brand" : "info"}>
+            {isAdmin ? "Admin" : "Assistant"}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">{user.email}</p>
       </div>
       <MenuSeparator />
-      <MenuItem
-        icon={UserCog}
-        onClick={() =>
-          toast.info("Profile", "Profile settings are not part of this sample.")
-        }
-      >
+      <MenuItem icon={UserCog} onClick={() => navigate("/profile")}>
         My profile
       </MenuItem>
-      <MenuItem
-        icon={ShieldCheck}
-        onClick={() =>
-          toast.info("Audit log", "Every admin action will be listed here.")
-        }
-      >
-        Audit log
-      </MenuItem>
+      {isAdmin && (
+        <MenuItem icon={ScrollText} onClick={() => navigate("/audit-logs")}>
+          Audit log
+        </MenuItem>
+      )}
       <MenuSeparator />
-      <MenuItem icon={LogOut} danger onClick={signOut}>
+      <MenuItem icon={LogOut} danger onClick={handleSignOut}>
         Sign out
       </MenuItem>
     </DropdownMenu>
