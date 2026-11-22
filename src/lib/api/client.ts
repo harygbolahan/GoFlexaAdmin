@@ -112,34 +112,67 @@ export interface Page<T> {
   meta: PageMeta
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function api<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> {
   return (await request<T>(path, options)).data
 }
 
+/** For endpoints whose `meta` block carries more than paging, e.g. which settings changed. */
+export async function apiWithMeta<T, M>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<{ data: T; meta: Partial<M> }> {
+  const { data, meta } = await request<T>(path, options)
+  return { data, meta: (meta as Partial<M> | undefined) ?? {} }
+}
+
 /** For paginated endpoints: the items and the `meta` block. */
-export async function apiPage<T>(path: string, options: RequestOptions = {}): Promise<Page<T>> {
+export async function apiPage<T>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<Page<T>> {
   const { data, meta } = await request<T[]>(path, options)
   return {
     data: data ?? [],
-    meta: (meta as PageMeta | undefined) ?? { current_page: 1, per_page: 0, total: 0, last_page: 1 },
+    meta: (meta as PageMeta | undefined) ?? {
+      current_page: 1,
+      per_page: 0,
+      total: 0,
+      last_page: 1,
+    },
   }
 }
 
 async function request<T>(
   path: string,
-  { method = "GET", body, query, token = true, signal, headers: extraHeaders }: RequestOptions = {}
+  {
+    method = "GET",
+    body,
+    query,
+    token = true,
+    signal,
+    headers: extraHeaders,
+  }: RequestOptions = {}
 ): Promise<{ data: T; meta?: unknown }> {
   const url = new URL(BASE_URL + path)
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined && value !== null) url.searchParams.set(key, String(value))
+    if (value !== undefined && value !== null)
+      url.searchParams.set(key, String(value))
   }
 
-  const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders }
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...extraHeaders,
+  }
   // FormData (file uploads) sets its own multipart Content-Type with the boundary.
   const isForm = body instanceof FormData
-  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json"
+  if (body !== undefined && !isForm)
+    headers["Content-Type"] = "application/json"
 
-  const bearer = typeof token === "string" ? token : token ? tokenStore.get() : null
+  const bearer =
+    typeof token === "string" ? token : token ? tokenStore.get() : null
   if (bearer) headers.Authorization = `Bearer ${bearer}`
 
   let res: Response
@@ -147,7 +180,8 @@ async function request<T>(
     res = await fetch(url, {
       method,
       headers,
-      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
+      body:
+        body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal,
     })
   } catch (err) {
@@ -168,7 +202,8 @@ async function request<T>(
     errors?: Record<string, string[]>
   } | null
 
-  if (res.ok && payload?.success !== false) return { data: payload?.data as T, meta: payload?.meta }
+  if (res.ok && payload?.success !== false)
+    return { data: payload?.data as T, meta: payload?.meta }
 
   const retryAfter = Number(res.headers.get("Retry-After")) || undefined
   let message = payload?.message ?? `Request failed (${res.status}).`
@@ -196,10 +231,14 @@ async function request<T>(
 }
 
 /** A message fit for a toast. */
-export function errorMessage(err: unknown, fallback = "Something went wrong"): string {
+export function errorMessage(
+  err: unknown,
+  fallback = "Something went wrong"
+): string {
   if (err instanceof ApiError) {
     // Laravel's summary reads "X (and 2 more errors)"; the first message is enough.
-    if (err.code === "VALIDATION_FAILED") return Object.values(err.errors)[0]?.[0] ?? err.message
+    if (err.code === "VALIDATION_FAILED")
+      return Object.values(err.errors)[0]?.[0] ?? err.message
     return err.message
   }
   return err instanceof Error ? err.message : fallback
@@ -213,7 +252,8 @@ export function fieldErrors<F extends string>(
   err: unknown,
   map: Record<string, F>
 ): Partial<Record<F, string>> | null {
-  if (!(err instanceof ApiError) || err.code !== "VALIDATION_FAILED") return null
+  if (!(err instanceof ApiError) || err.code !== "VALIDATION_FAILED")
+    return null
   const out: Partial<Record<F, string>> = {}
   for (const [apiField, messages] of Object.entries(err.errors)) {
     const field = map[apiField]

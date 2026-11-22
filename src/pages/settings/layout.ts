@@ -1,0 +1,853 @@
+import {
+  Code,
+  CreditCard,
+  Gauge,
+  Gift,
+  KeyRound,
+  Layers,
+  LifeBuoy,
+  Mail,
+  Palette,
+  Phone,
+  Rocket,
+  Send,
+  ShieldCheck,
+  ShoppingCart,
+  Smartphone,
+  ToggleRight,
+  Wallet,
+  Wifi,
+  type LucideIcon,
+} from "lucide-react"
+
+/*
+ * How the settings pages are laid out: group order, labels, sections and
+ * units. Values, types, options, defaults and descriptions come from the API
+ * (GET /admin/settings). A backend key missing here still shows, in an
+ * "Other" section, and a backend group missing here gets a plain page.
+ */
+
+export interface FieldLayout {
+  key: string
+  label: string
+  unit?: string
+  /** Replaces the API description when it reads badly in a form. */
+  hint?: string
+  /** A special editor instead of the one the type implies. */
+  control?: "palette" | "timezone"
+  /** Turning this switch off asks for confirmation first (shown in the dialog). */
+  confirmOff?: string
+}
+
+export interface SectionLayout {
+  title: string
+  description?: string
+  fields: FieldLayout[]
+}
+
+export interface GroupLayout {
+  slug: string
+  label: string
+  description: string
+  icon: LucideIcon
+  sections: SectionLayout[]
+}
+
+/** Settings groups that have their own pages elsewhere, so the index leaves them out. */
+export const GROUPS_ELSEWHERE = ["pricing"]
+
+export const SETTINGS_LAYOUT: GroupLayout[] = [
+  {
+    slug: "brand",
+    label: "Brand",
+    description:
+      "Name, logo, colours and contact details. The user app themes itself from these.",
+    icon: Palette,
+    sections: [
+      {
+        title: "Identity",
+        fields: [
+          { key: "brand.name", label: "Brand name" },
+          {
+            key: "brand.logo_url",
+            label: "Logo",
+            hint: "Upload a PNG, WebP or SVG, or paste an https URL.",
+          },
+          {
+            key: "brand.favicon_url",
+            label: "Favicon",
+            hint: "Browser tab icon. Upload a PNG, WebP or SVG, or paste an https URL.",
+          },
+          { key: "brand.footer_text", label: "Footer text" },
+        ],
+      },
+      {
+        title: "Contact",
+        fields: [
+          { key: "brand.support_email", label: "Support email" },
+          { key: "brand.support_telegram", label: "Support Telegram" },
+          { key: "brand.support_whatsapp", label: "Support WhatsApp" },
+        ],
+      },
+      {
+        title: "Colour palette",
+        description:
+          "Light and dark themes. The whole palette is saved together.",
+        fields: [
+          {
+            key: "brand.colors",
+            label: "Palette",
+            control: "palette",
+            hint: "Five colour roles for each theme.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "features",
+    label: "Features",
+    description:
+      "Maintenance mode, registration and per-vertical switches. Public, so the user app can hide what is off.",
+    icon: ToggleRight,
+    sections: [
+      {
+        title: "Site",
+        fields: [
+          { key: "features.maintenance", label: "Maintenance mode" },
+          { key: "features.maintenance_message", label: "Maintenance message" },
+          { key: "features.registration_open", label: "Open registrations" },
+        ],
+      },
+      {
+        title: "Verticals",
+        fields: [
+          {
+            key: "features.numbers",
+            label: "Foreign numbers",
+            confirmOff: "Customers can no longer buy foreign numbers.",
+          },
+          {
+            key: "features.boosting",
+            label: "Boosting",
+            confirmOff: "Customers can no longer place boosting orders.",
+          },
+          {
+            key: "features.data",
+            label: "Data",
+            confirmOff: "Customers can no longer buy data.",
+          },
+          {
+            key: "features.esim",
+            label: "eSIM",
+            confirmOff: "Customers can no longer buy eSIMs.",
+          },
+          {
+            key: "features.logs",
+            label: "Logs / accounts",
+            confirmOff: "Customers can no longer buy logs and accounts.",
+          },
+          {
+            key: "features.funding",
+            label: "Wallet funding",
+            confirmOff: "Customers can no longer fund their wallets.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "payments",
+    label: "Payments",
+    description:
+      "Cryptomus and Bachs keys, limits, fees and the coins and currencies you accept.",
+    icon: CreditCard,
+    sections: [
+      {
+        title: "Limits and fees",
+        fields: [
+          {
+            key: "payments.min_deposit_usd",
+            label: "Minimum deposit",
+            unit: "USD",
+          },
+          {
+            key: "payments.max_deposit_usd",
+            label: "Maximum deposit",
+            unit: "USD",
+          },
+          { key: "payments.fee", label: "Deposit fee" },
+          {
+            key: "payments.reconcile_after_minutes",
+            label: "Reconcile after",
+            unit: "min",
+          },
+          {
+            key: "payments.pending_expiry_minutes",
+            label: "Pending expiry",
+            unit: "min",
+          },
+          { key: "payments.return_url", label: "Return URL" },
+        ],
+      },
+      {
+        title: "Cryptomus",
+        fields: [
+          {
+            key: "payments.cryptomus_enabled",
+            label: "Enabled",
+            confirmOff: "Customers can no longer pay with crypto.",
+          },
+          { key: "payments.cryptomus_merchant_id", label: "Merchant ID" },
+          {
+            key: "payments.cryptomus_payment_api_key",
+            label: "Payment API key",
+          },
+          { key: "payments.cryptomus_currencies", label: "Coins and networks" },
+          {
+            key: "payments.cryptomus_lifetime_seconds",
+            label: "Invoice lifetime",
+            unit: "sec",
+          },
+          {
+            key: "payments.cryptomus_credit_underpaid",
+            label: "Credit underpaid",
+          },
+          {
+            key: "payments.cryptomus_allowed_ips",
+            label: "Allowed webhook IPs",
+          },
+        ],
+      },
+      {
+        title: "Bachs",
+        fields: [
+          {
+            key: "payments.bachs_enabled",
+            label: "Enabled",
+            confirmOff: "Customers can no longer pay by card or bank.",
+          },
+          { key: "payments.bachs_sandbox", label: "Sandbox mode" },
+          { key: "payments.bachs_secret_key", label: "Secret key" },
+          { key: "payments.bachs_webhook_secret", label: "Webhook secret" },
+          { key: "payments.bachs_currencies", label: "Currencies" },
+          { key: "payments.bachs_payment_methods", label: "Payment methods" },
+          { key: "payments.bachs_credit_underpaid", label: "Credit underpaid" },
+          {
+            key: "payments.bachs_webhook_tolerance_seconds",
+            label: "Webhook time tolerance",
+            unit: "sec",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "wallet",
+    label: "Wallet",
+    description: "How balances are shown.",
+    icon: Wallet,
+    sections: [
+      {
+        title: "Display",
+        fields: [{ key: "wallet.display_decimals", label: "Display decimals" }],
+      },
+    ],
+  },
+  {
+    slug: "limits",
+    label: "Spending limits",
+    description: "Daily limits applied across the platform.",
+    icon: Gauge,
+    sections: [
+      {
+        title: "Daily spend",
+        fields: [
+          {
+            key: "limits.global_daily_usd",
+            label: "Global daily limit",
+            unit: "USD",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "tiers",
+    label: "Tiers",
+    description:
+      "Tier names, benefits and paid-upgrade prices charged from the wallet.",
+    icon: Layers,
+    sections: [
+      {
+        title: "Upgrades",
+        fields: [
+          { key: "tiers.upgrade_enabled", label: "Upgrades enabled" },
+          {
+            key: "tiers.upgrade_price_reseller",
+            label: "Reseller upgrade price",
+            unit: "USD",
+          },
+          {
+            key: "tiers.upgrade_price_api_user",
+            label: "API user upgrade price",
+            unit: "USD",
+          },
+        ],
+      },
+      {
+        title: "Names",
+        fields: [
+          { key: "tiers.name_end_user", label: "End user name" },
+          { key: "tiers.name_reseller", label: "Reseller name" },
+          { key: "tiers.name_api_user", label: "API user name" },
+        ],
+      },
+      {
+        title: "Benefits",
+        fields: [
+          { key: "tiers.benefits_end_user", label: "End user benefits" },
+          { key: "tiers.benefits_reseller", label: "Reseller benefits" },
+          { key: "tiers.benefits_api_user", label: "API user benefits" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "numbers",
+    label: "Foreign numbers",
+    description:
+      "Supplier keys and behaviour for SMS verification and rentals.",
+    icon: Phone,
+    sections: [
+      {
+        title: "Behaviour",
+        fields: [
+          {
+            key: "numbers.min_cancel_age_seconds",
+            label: "Minimum cancel age",
+            unit: "sec",
+          },
+          {
+            key: "numbers.verification_ttl_minutes",
+            label: "Verification lifetime",
+            unit: "min",
+          },
+          { key: "numbers.poll_seconds", label: "Poll interval", unit: "sec" },
+          {
+            key: "numbers.rental_cancel_window_minutes",
+            label: "Rental cancel window",
+            unit: "min",
+          },
+          {
+            key: "numbers.price_cache_seconds",
+            label: "Reuse live prices for",
+            unit: "sec",
+          },
+        ],
+      },
+      {
+        title: "Server 1 (DaisySMS)",
+        fields: [
+          { key: "numbers.daisysms_api_key", label: "API key" },
+          { key: "numbers.daisysms_base_url", label: "Base URL" },
+          { key: "numbers.daisysms_webhook_token", label: "Webhook token" },
+          {
+            key: "numbers.daisysms_catalog_ttl_minutes",
+            label: "Catalog refresh",
+            unit: "min",
+          },
+          { key: "numbers.daisysms_rental_days", label: "Rental lengths" },
+          {
+            key: "numbers.daisysms_option_surcharge_pct",
+            label: "Area code / carrier surcharge",
+            unit: "%",
+          },
+        ],
+      },
+      {
+        title: "Server 2 (5SIM)",
+        fields: [
+          { key: "numbers.fivesim_api_key", label: "API key" },
+          { key: "numbers.fivesim_base_url", label: "Base URL" },
+          { key: "numbers.fivesim_currency", label: "Account currency" },
+          { key: "numbers.fivesim_countries", label: "Countries sold" },
+          {
+            key: "numbers.fivesim_catalog_ttl_minutes",
+            label: "Catalog refresh",
+            unit: "min",
+          },
+        ],
+      },
+      {
+        title: "Server 3 (PVADeals)",
+        fields: [
+          { key: "numbers.pvadeals_api_key", label: "API key" },
+          { key: "numbers.pvadeals_base_url", label: "Base URL" },
+          { key: "numbers.pvadeals_webhook_token", label: "Webhook token" },
+          {
+            key: "numbers.pvadeals_allowed_countries",
+            label: "Allowed countries",
+          },
+          {
+            key: "numbers.pvadeals_catalog_ttl_minutes",
+            label: "Catalog refresh",
+            unit: "min",
+          },
+        ],
+      },
+      {
+        title: "Server 4 (TextVerified)",
+        fields: [
+          { key: "numbers.textverified_api_username", label: "API username" },
+          { key: "numbers.textverified_api_key", label: "API key" },
+          { key: "numbers.textverified_base_url", label: "Base URL" },
+          {
+            key: "numbers.textverified_catalog_ttl_minutes",
+            label: "Catalog refresh",
+            unit: "min",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "boosting",
+    label: "Boosting",
+    description:
+      "Sync cadence and refill rules. Panels themselves are managed under Boosting.",
+    icon: Rocket,
+    sections: [
+      {
+        title: "Sync and refills",
+        fields: [
+          {
+            key: "boosting.status_sync_minutes",
+            label: "Status sync",
+            unit: "min",
+          },
+          { key: "boosting.status_chunk_size", label: "Status chunk size" },
+          {
+            key: "boosting.catalog_sync_hours",
+            label: "Catalog sync",
+            unit: "h",
+          },
+          {
+            key: "boosting.refill_window_days",
+            label: "Refill window",
+            unit: "days",
+          },
+          {
+            key: "boosting.refill_cooldown_hours",
+            label: "Refill cooldown",
+            unit: "h",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "data",
+    label: "Data",
+    description:
+      "Nigeria data suppliers. Plans, networks and mappings are managed under Data.",
+    icon: Wifi,
+    sections: [
+      {
+        title: "Behaviour",
+        fields: [
+          { key: "data.require_prefix_match", label: "Require prefix match" },
+          {
+            key: "data.request_timeout_seconds",
+            label: "Request timeout",
+            unit: "sec",
+          },
+        ],
+      },
+      {
+        title: "Vicom",
+        fields: [
+          { key: "data.vicom_api_key", label: "API token" },
+          { key: "data.vicom_base_url", label: "Base URL" },
+          { key: "data.vicom_requery_path", label: "Status check path" },
+          { key: "data.vicom_plan_types", label: "Plan types to sync" },
+        ],
+      },
+      {
+        title: "Msorg",
+        fields: [
+          { key: "data.msorg_api_key", label: "API token" },
+          { key: "data.msorg_base_url", label: "Base URL" },
+          { key: "data.msorg_requery_path", label: "Status check path" },
+        ],
+      },
+      {
+        title: "Topupmate",
+        fields: [
+          { key: "data.topupmate_api_key", label: "API token" },
+          { key: "data.topupmate_base_url", label: "Base URL" },
+          { key: "data.topupmate_requery_path", label: "Status check path" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "esim",
+    label: "eSIM",
+    description:
+      "TextPlug connection, catalogue behaviour and device compatibility.",
+    icon: Smartphone,
+    sections: [
+      {
+        title: "TextPlug",
+        fields: [
+          { key: "esim.textplug_api_key", label: "API key" },
+          { key: "esim.textplug_base_url", label: "Base URL" },
+          { key: "esim.textplug_currency", label: "Account currency" },
+          {
+            key: "esim.request_timeout_seconds",
+            label: "Request timeout",
+            unit: "sec",
+          },
+          { key: "esim.catalog_sync_hours", label: "Catalog sync", unit: "h" },
+          { key: "esim.new_packages_hidden", label: "Hide new packages" },
+        ],
+      },
+      {
+        title: "Customers",
+        fields: [{ key: "esim.compatibility", label: "Compatible devices" }],
+      },
+    ],
+  },
+  {
+    slug: "accounts",
+    label: "Logs & accounts",
+    description:
+      "Supplier keys, warranty and stock-safety rules for logs and accounts.",
+    icon: KeyRound,
+    sections: [
+      {
+        title: "Behaviour",
+        fields: [
+          {
+            key: "accounts.catalog_sync_minutes",
+            label: "Catalog sync",
+            unit: "min",
+          },
+          { key: "accounts.new_listings_hidden", label: "Hide new listings" },
+          {
+            key: "accounts.default_warranty_hours",
+            label: "Default warranty",
+            unit: "h",
+          },
+          {
+            key: "accounts.balance_buffer_usd",
+            label: "Balance buffer",
+            unit: "USD",
+          },
+          {
+            key: "accounts.price_tolerance_pct",
+            label: "Price tolerance",
+            unit: "%",
+          },
+          { key: "accounts.max_quantity", label: "Maximum quantity" },
+          {
+            key: "accounts.request_timeout_seconds",
+            label: "Request timeout",
+            unit: "sec",
+          },
+          {
+            key: "accounts.balance_cache_seconds",
+            label: "Reuse a balance reading for",
+            unit: "sec",
+          },
+          {
+            key: "accounts.live_check_cache_seconds",
+            label: "Reuse a live check for",
+            unit: "sec",
+          },
+        ],
+      },
+      {
+        title: "Supplier A (AccsZone)",
+        fields: [
+          { key: "accounts.accszone_api_key", label: "API key" },
+          { key: "accounts.accszone_base_url", label: "Base URL" },
+        ],
+      },
+      {
+        title: "Supplier B (Acctbank)",
+        fields: [
+          { key: "accounts.acctbank_api_key", label: "API key" },
+          { key: "accounts.acctbank_api_secret", label: "API secret" },
+          { key: "accounts.acctbank_base_url", label: "Base URL" },
+          {
+            key: "accounts.acctbank_timezone",
+            label: "Time zone",
+            control: "timezone",
+          },
+        ],
+      },
+      {
+        title: "Supplier C (Bulkacc)",
+        fields: [
+          { key: "accounts.bulkacc_api_key", label: "API key" },
+          { key: "accounts.bulkacc_base_url", label: "Base URL" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "orders",
+    label: "Order processing",
+    description:
+      "How often and how long the platform checks suppliers for order progress.",
+    icon: ShoppingCart,
+    sections: [
+      {
+        title: "Polling",
+        fields: [
+          {
+            key: "orders.poll_initial_seconds",
+            label: "First check after",
+            unit: "sec",
+          },
+          {
+            key: "orders.poll_backoff_max_seconds",
+            label: "Maximum back-off",
+            unit: "sec",
+          },
+          { key: "orders.poll_max_attempts", label: "Maximum checks" },
+          {
+            key: "orders.unknown_reconcile_after_seconds",
+            label: "Reconcile unknown after",
+            unit: "sec",
+          },
+        ],
+      },
+      {
+        title: "Supplier balances",
+        fields: [
+          {
+            key: "orders.supplier_low_balance_usd",
+            label: "Low balance alert",
+            unit: "USD",
+          },
+          {
+            key: "orders.supplier_balance_cache_seconds",
+            label: "Reuse a balance reading for",
+            unit: "sec",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "referrals",
+    label: "Referrals",
+    description: "Rewards and commission for referring new customers.",
+    icon: Gift,
+    sections: [
+      {
+        title: "Programme",
+        fields: [
+          { key: "referrals.enabled", label: "Referrals enabled" },
+          { key: "referrals.reward", label: "Sign-up reward" },
+          {
+            key: "referrals.qualifying_min_usd",
+            label: "Qualifying spend",
+            unit: "USD",
+          },
+          { key: "referrals.hold_days", label: "Hold period", unit: "days" },
+          { key: "referrals.commission_pct", label: "Commission", unit: "%" },
+          {
+            key: "referrals.commission_days",
+            label: "Commission window",
+            unit: "days",
+          },
+          { key: "referrals.signup_url", label: "Sign-up URL" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "support",
+    label: "Support",
+    description: "Ticket categories and attachment rules.",
+    icon: LifeBuoy,
+    sections: [
+      {
+        title: "Tickets",
+        fields: [
+          { key: "support.categories", label: "Categories" },
+          { key: "support.response_note", label: "Response note" },
+          {
+            key: "support.max_attachment_mb",
+            label: "Maximum attachment size",
+            unit: "MB",
+          },
+          { key: "support.max_attachments", label: "Maximum attachments" },
+          {
+            key: "support.auto_close_days",
+            label: "Auto-close after",
+            unit: "days",
+          },
+          {
+            key: "support.attachment_url_minutes",
+            label: "Attachment link lifetime",
+            unit: "min",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "auth",
+    label: "Authentication",
+    description: "Sign-in, verification codes and session rules.",
+    icon: ShieldCheck,
+    sections: [
+      {
+        title: "Sign-up",
+        fields: [
+          { key: "auth.phone_requirement", label: "Phone number" },
+          {
+            key: "auth.require_email_verification",
+            label: "Require email verification",
+          },
+          { key: "auth.allow_username_change", label: "Allow username change" },
+          {
+            key: "auth.check_breached_passwords",
+            label: "Check breached passwords",
+          },
+        ],
+      },
+      {
+        title: "Sign-in and sessions",
+        fields: [
+          { key: "auth.login_max_attempts", label: "Login attempts" },
+          {
+            key: "auth.login_decay_minutes",
+            label: "Lockout length",
+            unit: "min",
+          },
+          {
+            key: "auth.two_factor_ticket_ttl_seconds",
+            label: "2FA window",
+            unit: "sec",
+          },
+          { key: "auth.two_factor_max_attempts", label: "2FA attempts" },
+          { key: "auth.token_ttl_days", label: "Session length", unit: "days" },
+          {
+            key: "auth.staff_token_ttl_hours",
+            label: "Staff session length",
+            unit: "hours",
+          },
+          {
+            key: "auth.require_staff_2fa",
+            label: "Require 2FA for staff",
+            confirmOff:
+              "Admins and assistants can use the console without two-factor, so a stolen password is enough to get in.",
+          },
+          { key: "auth.notify_new_login", label: "New login alert" },
+        ],
+      },
+      {
+        title: "Email codes",
+        fields: [
+          { key: "auth.code_ttl_minutes", label: "Code lifetime", unit: "min" },
+          { key: "auth.code_max_attempts", label: "Code attempts" },
+          {
+            key: "auth.code_resend_cooldown_seconds",
+            label: "Resend cooldown",
+            unit: "sec",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "devapi",
+    label: "Developer API",
+    description: "Who can use the developer API and how fast.",
+    icon: Code,
+    sections: [
+      {
+        title: "Access",
+        fields: [
+          {
+            key: "devapi.enabled",
+            label: "API enabled",
+            confirmOff:
+              "Every developer token stops working until it is turned back on.",
+          },
+          { key: "devapi.allowed_tiers", label: "Allowed tiers" },
+          {
+            key: "devapi.rate_per_minute",
+            label: "Rate limit",
+            unit: "req/min",
+          },
+          { key: "devapi.max_tokens", label: "Maximum tokens" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "mail",
+    label: "Mail",
+    description: "SMTP credentials and sender identity for system emails.",
+    icon: Mail,
+    sections: [
+      {
+        title: "SMTP",
+        fields: [
+          { key: "mail.host", label: "Host" },
+          { key: "mail.port", label: "Port" },
+          { key: "mail.scheme", label: "Encryption" },
+          { key: "mail.username", label: "Username" },
+          { key: "mail.password", label: "Password" },
+        ],
+      },
+      {
+        title: "Sender",
+        fields: [
+          { key: "mail.from_address", label: "From address" },
+          { key: "mail.from_name", label: "From name" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "telegram",
+    label: "Telegram",
+    description:
+      "Customer notifications and staff alerts through a Telegram bot.",
+    icon: Send,
+    sections: [
+      {
+        title: "Bot",
+        fields: [
+          { key: "telegram.bot_token", label: "Bot token" },
+          { key: "telegram.bot_username", label: "Bot username" },
+          { key: "telegram.webhook_token", label: "Webhook token" },
+          { key: "telegram.admin_chat_id", label: "Admin chat ID" },
+          {
+            key: "telegram.link_code_minutes",
+            label: "Link code lifetime",
+            unit: "min",
+          },
+          { key: "telegram.base_url", label: "Bot API base URL" },
+        ],
+      },
+    ],
+  },
+]
+
+export const groupLayout = (slug: string) =>
+  SETTINGS_LAYOUT.find((g) => g.slug === slug)
+
+/** "support_whatsapp" -> "Support whatsapp", for keys the layout doesn't know. */
+export const labelFromName = (name: string) => {
+  const text = name.replace(/[_.]+/g, " ").trim()
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

@@ -1,500 +1,440 @@
 import * as React from "react"
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import {
-  CheckCheck,
-  Eye,
-  MoreHorizontal,
-  Paperclip,
-  Send,
-  UserCheck,
-  UserX,
-  X,
-} from "lucide-react"
+import { Link, useSearchParams } from "react-router-dom"
+import { Eye, Paperclip, X } from "lucide-react"
+import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { DropdownMenu, MenuItem, Select, Textarea } from "@/components/ui/kit"
+import { Select } from "@/components/ui/kit"
 import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
-import { useConfirm } from "@/components/ui/modal"
-import {
-  Avatar,
-  DetailList,
-  PageHeader,
-  SectionCard,
-  UserCell,
-} from "@/components/ui/page"
+import { Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
-import { useToast } from "@/components/ui/toast"
-import { useAuth } from "@/auth/auth"
-import { humanize, shortId } from "@/data/common"
-import { orderByUuid } from "@/data/orders"
+import { humanize } from "@/data/common"
+import { errorMessage, type PageMeta } from "@/lib/api/client"
+import { usePublicConfig } from "@/lib/api/config"
 import {
-  ticketByUuid,
-  TICKET_CATEGORIES,
-  TICKET_STATUSES,
-  TICKETS,
-  type Ticket,
-  type TicketMessage,
-} from "@/data/support"
-import { userById } from "@/data/users"
-import { NotFoundPage } from "@/pages/errors"
-import { dateTime, fileSize, fullDateTime } from "@/lib/format"
-import { useMockAction, usePageTitle } from "@/lib/hooks"
+  listTickets,
+  TICKET_STATUS_LABEL,
+  ticketNumber,
+  useTicketStats,
+  type AdminTicket,
+  type TicketFilters,
+  type TicketSort,
+  type TicketStats,
+} from "@/lib/api/support"
+import { useStaff } from "@/pages/support/staff"
+import { dateTime, num } from "@/lib/format"
+import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
-const categoryLabel = (key: string) =>
-  TICKET_CATEGORIES.find((c) => c.key === key)?.label ?? humanize(key)
+const PER_PAGE = 25
+const POLL_MS = 30_000
 
-/** Staff user ids for the two demo roles. */
-const STAFF = [
-  { id: 1, name: "Mubarak Oyekanmi" },
-  { id: 2, name: "Sade Williams" },
+type View = "active" | "needs_reply" | "waiting" | "unassigned" | "mine" | "closed" | "all"
+
+const VIEWS: { key: View; label: string; count: (s: TicketStats) => number }[] = [
+  { key: "active", label: "Active", count: (s) => s.open + s.awaiting_staff + s.awaiting_user },
+  { key: "needs_reply", label: "Needs reply", count: (s) => s.needs_reply },
+  { key: "waiting", label: "Waiting on customer", count: (s) => s.awaiting_user },
+  { key: "unassigned", label: "Unassigned", count: (s) => s.unassigned },
+  { key: "mine", label: "Mine", count: (s) => s.mine },
+  { key: "closed", label: "Closed", count: (s) => s.closed },
+  { key: "all", label: "All", count: (s) => s.open + s.awaiting_staff + s.awaiting_user + s.closed },
 ]
+
+const SORTS: { value: TicketSort; label: string }[] = [
+  { value: "queue", label: "Waiting longest" },
+  { value: "newest", label: "Latest activity" },
+  { value: "oldest", label: "First opened" },
+]
+
+/** "Nov 22, 3:04 PM" or "3 min ago" for the last hour. */
+export function since(iso: string | null): string {
+  if (!iso) return "—"
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (minutes < 1) return "just now"
+  if (minutes < 60) return `${minutes} min ago`
+  if (minutes < 24 * 60) return `${Math.round(minutes / 60)} h ago`
+  return dateTime(iso)
+}
+
+export function useCategoryLabel() {
+  const config = usePublicConfig()
+  const categories = config?.support?.categories ?? []
+  return {
+    categories,
+    label: (key: string) => categories.find((c) => c.key === key)?.label ?? humanize(key),
+  }
+}
 
 export function TicketsListPage() {
   usePageTitle("Support tickets")
   const [params, setParams] = useSearchParams()
-  const navigate = useNavigate()
-  const { user } = useAuth()
-  const meId = user?.role === "admin" ? 1 : 2
+  const { staff, me } = useStaff()
+  const { categories, label: categoryLabel } = useCategoryLabel()
+  const stats = useTicketStats(POLL_MS)
 
   const q = params.get("q") ?? ""
-  const status = params.get("status") ?? "all"
+  const view = (params.get("view") ?? "active") as View
   const category = params.get("category") ?? "all"
-  const assigned = params.get("assigned") ?? "all"
+  const assignee = params.get("assignee") ?? "all"
+  const sort = (params.get("sort") ?? "queue") as TicketSort
+  const page = Math.max(1, Number(params.get("page")) || 1)
 
-  const setParam = (key: string, value: string) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (value && value !== "all") next.set(key, value)
-        else next.delete(key)
-        return next
-      },
-      { replace: true }
-    )
+  const [search, setSearch] = React.useState(q)
+  const [rows, setRows] = React.useState<AdminTicket[]>([])
+  const [meta, setMeta] = React.useState<PageMeta | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const [settledKey, setSettledKey] = React.useState<string | null>(null)
+  const [tick, setTick] = React.useState(0)
 
-  const rows = React.useMemo(() => {
-    const needle = q.trim().toLowerCase()
-    return TICKETS.filter((t) => {
-      if (status !== "all" && t.status !== status) return false
-      if (category !== "all" && t.category !== category) return false
-      if (assigned === "me" && t.assigned_to !== meId) return false
-      if (assigned === "unassigned" && t.assigned_to !== null) return false
-      if (!needle) return true
-      const u = userById(t.user_id)
-      return [t.subject, u?.full_name ?? "", u?.username ?? ""].some((v) =>
-        v.toLowerCase().includes(needle)
-      )
-    })
-  }, [q, status, category, assigned, meId])
-
-  const columns: Column<Ticket>[] = [
-    {
-      id: "subject",
-      header: "Ticket",
-      sortValue: (t) => t.subject.toLowerCase(),
-      cell: (t) => (
-        <div className="min-w-0">
-          <Link
-            to={`/support/${t.uuid}`}
-            className="font-semibold text-primary hover:underline"
-          >
-            {t.subject}
-          </Link>
-          <p className="text-xs text-muted-foreground">
-            #{shortId(t.uuid)} · {categoryLabel(t.category)}
-          </p>
-        </div>
+  const setParam = React.useCallback(
+    (key: string, value: string, empty = "all") =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (value && value !== empty) next.set(key, value)
+          else next.delete(key)
+          if (key !== "page") next.delete("page")
+          return next
+        },
+        { replace: true }
       ),
+    [setParams]
+  )
+
+  React.useEffect(() => {
+    if (search.trim() === q) return
+    const id = window.setTimeout(() => setParam("q", search.trim(), ""), 300)
+    return () => window.clearTimeout(id)
+  }, [search, q, setParam])
+
+  // New customer replies show up without a reload.
+  React.useEffect(() => {
+    const id = window.setInterval(() => setTick((t) => t + 1), POLL_MS)
+    return () => window.clearInterval(id)
+  }, [])
+
+  const viewFilters: Partial<TicketFilters> = {
+    active: {},
+    needs_reply: { status: "open,awaiting_staff" },
+    waiting: { status: "awaiting_user" },
+    unassigned: { assigned_to: "none" },
+    mine: { assigned_to: me ? String(me.id) : "none" },
+    closed: { status: "closed" },
+    all: { status: "all" },
+  }[view]
+
+  const filters: TicketFilters = {
+    q: q || undefined,
+    category: category === "all" ? undefined : category,
+    ...(assignee !== "all" && view !== "mine" && view !== "unassigned"
+      ? { assigned_to: assignee }
+      : {}),
+    ...viewFilters,
+    sort: sort === "queue" ? undefined : sort,
+    page,
+    per_page: PER_PAGE,
+  }
+  // "Mine" waits for the staff list, so it never shows unassigned tickets by mistake.
+  const ready = view !== "mine" || staff !== null
+  const requestKey = JSON.stringify(filters)
+  const loading = !ready || settledKey !== requestKey
+
+  React.useEffect(() => {
+    if (!ready) return
+    const ctrl = new AbortController()
+    listTickets(JSON.parse(requestKey) as TicketFilters, ctrl.signal)
+      .then((res) => {
+        setRows(res.data)
+        setMeta(res.meta)
+        setError(null)
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted) return
+        setError(errorMessage(err, "Couldn't load tickets."))
+      })
+      .finally(() => !ctrl.signal.aborted && setSettledKey(requestKey))
+    return () => ctrl.abort()
+  }, [requestKey, ready, tick])
+
+  const columns: Column<AdminTicket>[] = [
+    {
+      id: "ticket",
+      header: "Ticket",
+      cell: (t) => <TicketSummary ticket={t} categoryLabel={categoryLabel} />,
     },
     {
-      id: "user",
+      id: "customer",
       header: "Customer",
-      cell: (t) => <UserCell id={t.user_id} />,
+      cell: (t) => <CustomerCell user={t.user} userId={t.user.id} />,
     },
     {
       id: "status",
       header: "Status",
-      sortValue: (t) => t.status,
-      cell: (t) => <StatusBadge status={t.status} />,
+      cell: (t) => <TicketStatusBadge ticket={t} />,
     },
     {
       id: "assignee",
       header: "Assigned to",
-      cell: (t) => {
-        const a = STAFF.find((s) => s.id === t.assigned_to)
-        return a ? (
-          a.name
+      cell: (t) =>
+        t.assigned_to ? (
+          <span className="whitespace-nowrap">
+            {t.assigned_to.full_name || `@${t.assigned_to.username}`}
+            {me?.id === t.assigned_to.id && (
+              <span className="ml-1 text-xs text-muted-foreground">(me)</span>
+            )}
+          </span>
         ) : (
           <span className="text-muted-foreground">Unassigned</span>
-        )
-      },
+        ),
     },
     {
       id: "reply",
       header: "Last reply",
-      sortValue: (t) => t.last_reply_at,
+      serverSort: "newest",
       cell: (t) => (
         <span className="whitespace-nowrap text-muted-foreground">
-          {dateTime(t.last_reply_at)}
+          {since(t.last_reply_at)}
         </span>
       ),
     },
   ]
 
-  const filtersActive =
-    q !== "" || status !== "all" || category !== "all" || assigned !== "all"
+  const filtersActive = q !== "" || category !== "all" || assignee !== "all" || sort !== "queue"
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Support tickets"
-        description="Customer questions and problems, newest activity first."
+        description="Customer questions and problems. The queue shows who has waited longest first."
       />
+
+      <div
+        role="tablist"
+        aria-label="Ticket views"
+        className="-mx-4 flex scrollbar-thin gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+      >
+        {VIEWS.map((v) => {
+          const active = view === v.key
+          const count = stats ? v.count(stats) : null
+          return (
+            <button
+              key={v.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setParam("view", v.key, "active")}
+              className={cn(
+                "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-card text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {v.label}
+              {count !== null && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 text-[11px] tabular-nums",
+                    active
+                      ? "bg-primary-foreground/20"
+                      : v.key === "needs_reply" && count > 0
+                        ? "bg-primary/12 text-primary"
+                        : "bg-muted"
+                  )}
+                >
+                  {num(count)}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {error && (
+        <Notice tone="danger" title="Couldn't load tickets">
+          {error}
+        </Notice>
+      )}
+
       <DataTable
         rows={rows}
         columns={columns}
         getKey={(t) => t.uuid}
-        initialSort={{ id: "reply", dir: "desc" }}
-        minWidth={860}
+        minWidth={1000}
         caption="Support tickets"
         empty={{
-          title: "No tickets match",
-          description: "Try a different search or clear the filters.",
+          title: filtersActive || view !== "active" ? "No tickets here" : "The queue is empty",
+          description:
+            filtersActive || view !== "active"
+              ? "Try another view or clear the filters."
+              : "New tickets from customers will show up here.",
+        }}
+        server={{
+          page: meta?.current_page ?? page,
+          lastPage: meta?.last_page ?? 1,
+          total: meta?.total ?? 0,
+          perPage: meta?.per_page ?? PER_PAGE,
+          loading,
+          onPageChange: (p) => setParam("page", String(p), "1"),
+          sort: sort === "queue" ? null : sort,
+          onSortChange: (s) => setParam("sort", s ?? "queue", "queue"),
         }}
         toolbar={
           <>
             <SearchBox
-              value={q}
-              onChange={(v) => setParam("q", v)}
-              placeholder="Search subject or customer"
+              value={search}
+              onChange={setSearch}
+              placeholder="Subject, ticket number or customer"
             />
-            <Select
-              aria-label="Filter by status"
-              value={status}
-              onChange={(e) => setParam("status", e.target.value)}
-              className="w-44"
-            >
-              <option value="all">All statuses</option>
-              {TICKET_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {humanize(s)}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Filter by category"
-              value={category}
-              onChange={(e) => setParam("category", e.target.value)}
-              className="w-44"
-            >
-              <option value="all">All categories</option>
-              {TICKET_CATEGORIES.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Filter by assignee"
-              value={assigned}
-              onChange={(e) => setParam("assigned", e.target.value)}
-              className="w-40"
-            >
-              <option value="all">Anyone</option>
-              <option value="me">Assigned to me</option>
-              <option value="unassigned">Unassigned</option>
-            </Select>
-            {filtersActive && (
-              <Button
-                variant="ghost"
-                onClick={() => setParams({}, { replace: true })}
+            <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+              <Select
+                aria-label="Filter by category"
+                value={category}
+                onChange={(e) => setParam("category", e.target.value)}
+                className="w-full sm:w-44"
               >
-                <X /> Clear
-              </Button>
-            )}
+                <option value="all">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="Filter by assignee"
+                value={assignee}
+                disabled={view === "mine" || view === "unassigned"}
+                onChange={(e) => setParam("assignee", e.target.value)}
+                className="w-full sm:w-44"
+              >
+                <option value="all">Anyone</option>
+                <option value="none">Unassigned</option>
+                {(staff ?? []).map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.name}
+                    {me?.id === s.id ? " (me)" : ""}
+                  </option>
+                ))}
+              </Select>
+              <div className={cn(!filtersActive && "col-span-2 sm:col-span-1")}>
+                <Select
+                  aria-label="Sort tickets"
+                  value={sort}
+                  onChange={(e) => setParam("sort", e.target.value, "queue")}
+                  className="w-full sm:w-44"
+                >
+                  {SORTS.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              {filtersActive && (
+                <Button
+                  variant="outline"
+                  className="w-full sm:w-auto"
+                  onClick={() => {
+                    setSearch("")
+                    setParams(view === "active" ? {} : { view }, { replace: true })
+                  }}
+                >
+                  <X /> Clear filters
+                </Button>
+              )}
+            </div>
           </>
         }
-        actions={(t) => (
-          <DropdownMenu
-            triggerLabel={`Actions for ${t.subject}`}
-            triggerClassName={buttonVariants({
-              variant: "ghost",
-              size: "icon-sm",
-            })}
-            trigger={<MoreHorizontal />}
-          >
-            <MenuItem icon={Eye} onClick={() => navigate(`/support/${t.uuid}`)}>
-              Open ticket
-            </MenuItem>
-          </DropdownMenu>
-        )}
+        actions={(t) => <OpenLink ticket={t} />}
+        mobileCard={(t) => <TicketCard ticket={t} categoryLabel={categoryLabel} />}
       />
     </div>
   )
 }
 
-/* --------------------------------- Detail --------------------------------- */
-
-export function TicketDetailPage() {
-  const { uuid } = useParams()
-  const found = uuid ? ticketByUuid(uuid) : undefined
-  if (!found) return <NotFoundPage />
-  return <TicketDetail key={found.uuid} initial={found} />
+/** Status in staff words: "Waiting on us" rather than "awaiting staff". */
+export function TicketStatusBadge({ ticket }: { ticket: Pick<AdminTicket, "status"> }) {
+  return <StatusBadge status={ticket.status} label={TICKET_STATUS_LABEL[ticket.status]} />
 }
 
-function TicketDetail({ initial }: { initial: Ticket }) {
-  const { user } = useAuth()
-  const meId = user?.role === "admin" ? 1 : 2
-  const toast = useToast()
-  const confirm = useConfirm()
-  const run = useMockAction()
-  const [ticket, setTicket] = React.useState(initial)
-  const [reply, setReply] = React.useState("")
-  const [sending, setSending] = React.useState(false)
-  usePageTitle(ticket.subject)
-
-  const customer = userById(ticket.user_id)
-  const order = ticket.order_uuid ? orderByUuid(ticket.order_uuid) : undefined
-  const closed = ticket.status === "closed"
-  const assignee = STAFF.find((s) => s.id === ticket.assigned_to)
-
-  const send = async () => {
-    if (!reply.trim()) return
-    setSending(true)
-    await run({
-      loading: "Sending reply…",
-      success: "Reply sent. The customer was notified.",
-    })
-    const message: TicketMessage = {
-      id: Date.now(),
-      is_staff: true,
-      author: user?.name.split(" ")[0] ?? "Support",
-      body: reply.trim(),
-      attachments: [],
-      created_at: new Date().toISOString(),
-    }
-    setTicket((t) => ({
-      ...t,
-      status: "awaiting_user",
-      assigned_to: t.assigned_to ?? meId,
-      last_reply_at: message.created_at,
-      messages: [...t.messages, message],
-    }))
-    setReply("")
-    setSending(false)
-  }
-
-  const assign = (id: number | null) => {
-    setTicket((t) => ({ ...t, assigned_to: id }))
-    const name = STAFF.find((s) => s.id === id)?.name
-    toast.success(
-      id ? "Ticket assigned" : "Ticket unassigned",
-      name ? `Assigned to ${name}.` : undefined
-    )
-  }
-
-  const close = async () => {
-    const ok = await confirm({
-      title: "Close this ticket?",
-      description:
-        "The customer is told it was resolved. They can open a new ticket if the problem comes back.",
-      confirmLabel: "Close ticket",
-    })
-    if (!ok) return
-    await run({ loading: "Closing…", success: "Ticket closed" })
-    setTicket((t) => ({
-      ...t,
-      status: "closed",
-      closed_at: new Date().toISOString(),
-    }))
-  }
-
+function TicketSummary({
+  ticket: t,
+  categoryLabel,
+}: {
+  ticket: AdminTicket
+  categoryLabel: (key: string) => string
+}) {
+  const last = t.last_message
   return (
-    <div className="space-y-6">
-      <PageHeader
-        back={{ to: "/support", label: "Support tickets" }}
-        title={ticket.subject}
-        meta={<StatusBadge status={ticket.status} />}
-        description={`#${shortId(ticket.uuid)} · ${categoryLabel(ticket.category)} · opened ${dateTime(ticket.created_at)}`}
-        actions={
-          <>
-            <DropdownMenu
-              triggerLabel="Assign ticket"
-              triggerClassName={buttonVariants({ variant: "outline" })}
-              trigger={
-                <>
-                  <UserCheck />{" "}
-                  {assignee ? assignee.name.split(" ")[0] : "Assign"}
-                </>
-              }
-            >
-              {STAFF.map((s) => (
-                <MenuItem
-                  key={s.id}
-                  icon={UserCheck}
-                  onClick={() => assign(s.id)}
-                >
-                  {s.id === meId ? `${s.name} (me)` : s.name}
-                </MenuItem>
-              ))}
-              <MenuItem
-                icon={UserX}
-                disabled={!assignee}
-                onClick={() => assign(null)}
-              >
-                Unassign
-              </MenuItem>
-            </DropdownMenu>
-            <Button variant="outline" disabled={closed} onClick={close}>
-              <CheckCheck /> Close ticket
-            </Button>
-          </>
-        }
-      />
+    <div className="min-w-0">
+      <Link
+        to={`/support/${t.uuid}`}
+        className="line-clamp-1 max-w-80 font-semibold text-primary hover:underline"
+      >
+        {t.subject}
+      </Link>
+      <p className="text-xs text-muted-foreground">
+        #{ticketNumber(t.uuid)} · {categoryLabel(t.category)}
+        {t.messages_count !== undefined &&
+          ` · ${num(t.messages_count)} message${t.messages_count === 1 ? "" : "s"}`}
+      </p>
+      {last && (
+        <p className="mt-0.5 line-clamp-1 max-w-80 text-xs text-muted-foreground">
+          <span className={cn("font-medium", last.is_staff ? "text-foreground/70" : "text-foreground")}>
+            {last.is_staff ? `${last.author ?? "Staff"}:` : "Customer:"}
+          </span>{" "}
+          {last.attachments > 0 && <Paperclip className="mr-0.5 inline size-3" />}
+          {last.snippet || (last.attachments > 0 ? "Attachment" : "")}
+        </p>
+      )}
+    </div>
+  )
+}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <SectionCard title="Conversation">
-            <ol className="space-y-4">
-              {ticket.messages.map((m) => (
-                <li
-                  key={m.id}
-                  className={cn("flex gap-3", m.is_staff && "flex-row-reverse")}
-                >
-                  <Avatar
-                    name={m.author}
-                    className={cn(
-                      "size-8 text-[11px]",
-                      m.is_staff &&
-                        "bg-primary text-primary-foreground dark:bg-primary dark:text-primary-foreground"
-                    )}
-                  />
-                  <div
-                    className={cn(
-                      "max-w-[85%] min-w-0",
-                      m.is_staff && "text-right"
-                    )}
-                  >
-                    <p className="text-xs text-muted-foreground">
-                      <span className="font-semibold text-foreground">
-                        {m.is_staff ? `${m.author} (staff)` : m.author}
-                      </span>
-                      {" · "}
-                      {fullDateTime(m.created_at)}
-                    </p>
-                    <div
-                      className={cn(
-                        "mt-1 inline-block rounded-2xl px-4 py-2.5 text-left text-sm leading-5",
-                        m.is_staff ? "bg-primary/10" : "bg-muted"
-                      )}
-                    >
-                      {m.body}
-                    </div>
-                    {m.attachments.length > 0 && (
-                      <ul className="mt-1.5 flex flex-wrap gap-2">
-                        {m.attachments.map((a) => (
-                          <li
-                            key={a.name}
-                            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs"
-                          >
-                            <Paperclip className="size-3" />
-                            {a.name}
-                            <span className="text-muted-foreground">
-                              {fileSize(a.size)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </SectionCard>
+function OpenLink({ ticket, stretch = false }: { ticket: AdminTicket; stretch?: boolean }) {
+  return (
+    <Link
+      to={`/support/${ticket.uuid}`}
+      className={cn(
+        buttonVariants({ variant: "outline", size: stretch ? "sm" : "xs" }),
+        stretch && "w-full"
+      )}
+      aria-label={`Open ticket ${ticketNumber(ticket.uuid)}`}
+    >
+      <Eye /> Open
+    </Link>
+  )
+}
 
-          <SectionCard title={closed ? "Ticket closed" : "Reply"}>
-            {closed ? (
-              <p className="text-sm text-muted-foreground">
-                This ticket was closed on {fullDateTime(ticket.closed_at!)}.
-                Customers can open a new one.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                <Textarea
-                  value={reply}
-                  onChange={(e) => setReply(e.target.value)}
-                  placeholder="Write a reply to the customer…"
-                  aria-label="Reply"
-                  className="min-h-28"
-                />
-                <div className="flex items-center justify-between gap-3">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      toast.info(
-                        "Attachments",
-                        "File uploads are not part of this mock."
-                      )
-                    }
-                  >
-                    <Paperclip /> Attach file
-                  </Button>
-                  <Button disabled={!reply.trim() || sending} onClick={send}>
-                    <Send /> Send reply
-                  </Button>
-                </div>
-              </div>
-            )}
-          </SectionCard>
-        </div>
-
-        <div className="space-y-4">
-          <SectionCard title="Customer">
-            <div className="space-y-3">
-              <UserCell id={ticket.user_id} />
-              {customer && (
-                <Link
-                  to={`/users/${customer.id}`}
-                  className="inline-block text-[13px] font-medium text-primary hover:underline"
-                >
-                  Open customer profile
-                </Link>
-              )}
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Details">
-            <DetailList
-              items={[
-                ["Status", <StatusBadge key="s" status={ticket.status} />],
-                ["Category", categoryLabel(ticket.category)],
-                ["Assigned to", assignee?.name ?? "Unassigned"],
-                ["Opened", dateTime(ticket.created_at)],
-                ["Last reply", dateTime(ticket.last_reply_at)],
-                ["Messages", ticket.messages.length],
-              ]}
-            />
-          </SectionCard>
-
-          {order && (
-            <SectionCard title="Related order">
-              <div className="space-y-1">
-                <Link
-                  to={`/orders/${order.uuid}`}
-                  className="font-semibold text-primary hover:underline"
-                >
-                  #{shortId(order.uuid)}
-                </Link>
-                <p className="text-sm text-muted-foreground">
-                  {order.description}
-                </p>
-                <StatusBadge status={order.status} />
-              </div>
-            </SectionCard>
-          )}
-        </div>
+function TicketCard({
+  ticket,
+  categoryLabel,
+}: {
+  ticket: AdminTicket
+  categoryLabel: (key: string) => string
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <TicketSummary ticket={ticket} categoryLabel={categoryLabel} />
+        <TicketStatusBadge ticket={ticket} />
       </div>
+      <CustomerCell user={ticket.user} userId={ticket.user.id} />
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg bg-muted/40 p-3 text-[13px]">
+        <div className="min-w-0">
+          <dt className="text-xs text-muted-foreground">Assigned to</dt>
+          <dd className="truncate font-medium">
+            {ticket.assigned_to
+              ? ticket.assigned_to.full_name || `@${ticket.assigned_to.username}`
+              : "Unassigned"}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs text-muted-foreground">Last reply</dt>
+          <dd className="truncate font-medium">{since(ticket.last_reply_at)}</dd>
+        </div>
+      </dl>
+      <OpenLink ticket={ticket} stretch />
     </div>
   )
 }

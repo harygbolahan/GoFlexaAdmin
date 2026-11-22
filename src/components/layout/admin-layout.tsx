@@ -28,6 +28,7 @@ import { Avatar } from "@/components/ui/page"
 import { useAuth } from "@/auth/auth"
 import { isNavActive, NAV_GROUPS } from "@/components/layout/nav"
 import { NOTIFICATIONS } from "@/data/dashboard"
+import { useTicketStats } from "@/lib/api/support"
 import { cn } from "@/lib/utils"
 
 export function AdminLayout() {
@@ -53,6 +54,7 @@ export function AdminLayout() {
   }, [navOpen])
 
   const isAdmin = user?.role === "admin"
+  const supportStats = useTicketStats()
 
   return (
     <div className="min-h-svh">
@@ -111,7 +113,25 @@ export function AdminLayout() {
                         )}
                       >
                         <item.icon className="size-[18px] shrink-0" />
-                        {item.label}
+                        <span className="min-w-0 flex-1 truncate">
+                          {item.label}
+                        </span>
+                        {item.badge === "support" &&
+                          (supportStats?.needs_reply ?? 0) > 0 && (
+                            <span
+                              className={cn(
+                                "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
+                                active
+                                  ? "bg-sidebar-primary-foreground/20"
+                                  : "bg-primary text-primary-foreground"
+                              )}
+                              aria-label={`${supportStats?.needs_reply} tickets need a reply`}
+                            >
+                              {supportStats!.needs_reply > 99
+                                ? "99+"
+                                : supportStats!.needs_reply}
+                            </span>
+                          )}
                       </Link>
                     )
                   })}

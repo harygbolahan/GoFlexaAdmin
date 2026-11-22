@@ -23,7 +23,9 @@ import {
 } from "@/pages/users/user-tabs"
 import { DepositDetailPage, DepositsListPage } from "@/pages/deposits/deposits"
 import { WalletsPage } from "@/pages/deposits/wallets"
-import { TicketDetailPage, TicketsListPage } from "@/pages/support/tickets"
+import { WebhooksPage } from "@/pages/deposits/webhooks"
+import { TicketsListPage } from "@/pages/support/tickets"
+import { TicketDetailPage } from "@/pages/support/ticket-detail"
 import { ReplacementsPage } from "@/pages/support/replacements"
 import { ProvidersPage } from "@/pages/providers/providers"
 import {
@@ -42,11 +44,9 @@ import {
   CategoryMappingsPage,
   ListingsPage,
 } from "@/pages/accounts/accounts"
-import {
-  FxRatesPage,
-  MarkupsPage,
-  OverridesPage,
-} from "@/pages/pricing/pricing"
+import { FxRatesPage } from "@/pages/pricing/fx-rates"
+import { MarkupsPage } from "@/pages/pricing/markups"
+import { OverridesPage } from "@/pages/pricing/overrides"
 import { SettingsGroupPage, SettingsIndexPage } from "@/pages/settings/settings"
 import { AuditLogsPage } from "@/pages/audit-logs"
 import { NotificationsPage } from "@/pages/notifications"
@@ -102,6 +102,7 @@ export function App() {
           {/* Admins only */}
           <Route element={<RequireAdmin />}>
             <Route path="providers" element={<ProvidersPage />} />
+            <Route path="deposits/webhooks" element={<WebhooksPage />} />
 
             <Route
               path="boosting"

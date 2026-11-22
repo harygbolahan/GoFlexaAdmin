@@ -9,7 +9,7 @@ import {
   Search,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, Input } from "@/components/ui/kit"
+import { Card, Checkbox, Input } from "@/components/ui/kit"
 import { EmptyState } from "@/components/ui/page"
 import { cn } from "@/lib/utils"
 
@@ -51,6 +51,18 @@ interface DataTableProps<T> {
    * card: put them in it yourself.
    */
   mobileCard?: (row: T) => React.ReactNode
+  /**
+   * Row checkboxes. The header box selects or clears the rows on this page;
+   * `bar` is shown above the table while anything is selected.
+   */
+  selection?: RowSelection
+}
+
+export interface RowSelection {
+  selected: ReadonlySet<string | number>
+  onChange: (next: Set<string | number>) => void
+  /** Actions for the selected rows, e.g. bulk buttons. */
+  bar?: (count: number) => React.ReactNode
 }
 
 export interface ServerPaging {
@@ -77,6 +89,7 @@ export function DataTable<T>({
   caption,
   server,
   mobileCard,
+  selection,
 }: DataTableProps<T>) {
   const [sort, setSort] = React.useState(initialSort ?? null)
   const [page, setPage] = React.useState(1)
@@ -105,6 +118,27 @@ export function DataTable<T>({
   const perPage = server ? server.perPage : pageSize
   const goTo = (p: number) => (server ? server.onPageChange(p) : setPage(p))
 
+  const pageKeys = pageRows.map(getKey)
+  const selectedOnPage = selection
+    ? pageKeys.filter((k) => selection.selected.has(k)).length
+    : 0
+  const togglePage = (on: boolean) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    for (const k of pageKeys) {
+      if (on) next.add(k)
+      else next.delete(k)
+    }
+    selection.onChange(next)
+  }
+  const toggleRow = (key: string | number, on: boolean) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    if (on) next.add(key)
+    else next.delete(key)
+    selection.onChange(next)
+  }
+
   const toggleSort = (id: string) => {
     setSort((s) =>
       s?.id === id
@@ -122,6 +156,22 @@ export function DataTable<T>({
           onChangeCapture={() => !server && setPage(1)}
         >
           {toolbar}
+        </div>
+      )}
+
+      {selection && selection.selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2.5 border-b bg-primary/5 px-4 py-2.5 text-sm">
+          <span className="font-medium">
+            {selection.selected.size} selected
+          </span>
+          {selection.bar?.(selection.selected.size)}
+          <button
+            type="button"
+            onClick={() => selection.onChange(new Set())}
+            className="ml-auto text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            Clear selection
+          </button>
         </div>
       )}
 
@@ -151,6 +201,20 @@ export function DataTable<T>({
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
+              {selection && (
+                <th scope="col" className="w-10 py-2.5 pr-0 pl-4">
+                  <Checkbox
+                    label="Select every row on this page"
+                    checked={
+                      pageKeys.length > 0 && selectedOnPage === pageKeys.length
+                    }
+                    indeterminate={
+                      selectedOnPage > 0 && selectedOnPage < pageKeys.length
+                    }
+                    onCheckedChange={(on) => togglePage(on)}
+                  />
+                </th>
+              )}
               {columns.map((c) => {
                 const serverSortable = Boolean(server && c.serverSort)
                 const active = server
@@ -218,8 +282,20 @@ export function DataTable<T>({
             {pageRows.map((row) => (
               <tr
                 key={getKey(row)}
-                className="transition-colors hover:bg-muted/40"
+                className={cn(
+                  "transition-colors hover:bg-muted/40",
+                  selection?.selected.has(getKey(row)) && "bg-primary/5"
+                )}
               >
+                {selection && (
+                  <td className="w-10 py-3 pr-0 pl-4 align-middle">
+                    <Checkbox
+                      label="Select row"
+                      checked={selection.selected.has(getKey(row))}
+                      onCheckedChange={(on) => toggleRow(getKey(row), on)}
+                    />
+                  </td>
+                )}
                 {columns.map((c) => (
                   <td
                     key={c.id}

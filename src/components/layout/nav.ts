@@ -25,6 +25,8 @@ export interface NavItem {
   match?: string[]
   /** Needs the backend's `admin` role (assistants can't open it). */
   adminOnly?: boolean
+  /** A live count shown next to the label. */
+  badge?: "support"
 }
 
 export interface NavGroup {
@@ -49,7 +51,12 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Customers",
     items: [
       { to: "/users", label: "Users", icon: Users },
-      { to: "/support", label: "Support tickets", icon: LifeBuoy },
+      {
+        to: "/support",
+        label: "Support tickets",
+        icon: LifeBuoy,
+        badge: "support",
+      },
       {
         to: "/accounts/replacements",
         label: "Replacements",

@@ -2,10 +2,11 @@ import * as React from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Download, Eye, Loader2, X } from "lucide-react"
 import { useAuth } from "@/auth/auth"
+import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Badge, Select } from "@/components/ui/kit"
+import { Select } from "@/components/ui/kit"
 import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
-import { Avatar, CopyButton, Notice, PageHeader } from "@/components/ui/page"
+import { CopyButton, Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
 import { humanize, VERTICALS, verticalLabel } from "@/data/common"
@@ -257,7 +258,7 @@ export function OrdersListPage() {
     {
       id: "customer",
       header: "Customer",
-      cell: (o) => <Customer order={o} />,
+      cell: (o) => <CustomerCell user={o.user} userId={o.user_id} />,
     },
     {
       id: "service",
@@ -465,33 +466,6 @@ export function OrdersListPage() {
 
 /* -------------------------------- Rows & cards ------------------------------- */
 
-function Customer({ order }: { order: AdminOrder }) {
-  const u = order.user
-  if (!u)
-    return <span className="text-muted-foreground">User #{order.user_id}</span>
-  return (
-    <Link
-      to={`/users/${u.id}`}
-      className="group flex min-w-0 items-center gap-3"
-    >
-      <Avatar name={u.full_name || u.username} />
-      <div className="min-w-0">
-        <p className="truncate font-medium group-hover:text-primary">
-          {u.full_name || `@${u.username}`}
-          {u.deleted && (
-            <Badge tone="danger" className="ml-2">
-              Deleted
-            </Badge>
-          )}
-        </p>
-        <p className="max-w-56 truncate text-xs text-muted-foreground">
-          @{u.username} · {u.email}
-        </p>
-      </div>
-    </Link>
-  )
-}
-
 function Margin({ order }: { order: AdminOrder }) {
   if (!order.margin) return <span className="text-muted-foreground">—</span>
   const m = amount(order.margin)
@@ -566,7 +540,7 @@ function OrderCard({ order, isAdmin }: { order: AdminOrder; isAdmin: boolean }) 
         </div>
         <StatusBadge status={order.status} />
       </div>
-      <Customer order={order} />
+      <CustomerCell user={order.user} userId={order.user_id} />
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg bg-muted/40 p-3 text-[13px]">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
