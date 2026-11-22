@@ -189,6 +189,12 @@ export const SETTING_GROUPS: SettingGroup[] = [
             "e.g. https://t.me/handle.",
             "https://t.me/goflexa_support"
           ),
+          f.url(
+            "brand.support_whatsapp",
+            "Support WhatsApp",
+            "e.g. https://wa.me/2348012345678. Empty hides WhatsApp.",
+            ""
+          ),
         ],
       },
       {
@@ -998,6 +1004,25 @@ export const SETTING_GROUPS: SettingGroup[] = [
           ),
         ],
       },
+      {
+        title: "Supplier balances",
+        fields: [
+          f.dec(
+            "orders.supplier_low_balance_usd",
+            "Low balance alert",
+            "The dashboard flags a supplier whose balance is below this.",
+            "50",
+            "USD"
+          ),
+          f.int(
+            "orders.supplier_balance_cache_seconds",
+            "Reuse a balance reading for",
+            "Seconds before the dashboard asks a supplier for its balance again.",
+            300,
+            "sec"
+          ),
+        ],
+      },
     ],
   },
   {
@@ -1074,6 +1099,12 @@ export const SETTING_GROUPS: SettingGroup[] = [
             'A list of {"key", "label"}. Removing one leaves existing tickets alone.',
             '[{"key":"order","label":"Order issue"},{"key":"deposit","label":"Deposit / wallet"},{"key":"account","label":"My account"},{"key":"developer","label":"Developer API"},{"key":"other","label":"Something else"}]'
           ),
+          f.str(
+            "support.response_note",
+            "Response note",
+            "Short note on reply times on the support page. Empty hides it.",
+            "Fast response usually in minutes"
+          ),
           f.int(
             "support.max_attachment_mb",
             "Maximum attachment size",
@@ -1136,8 +1167,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
           f.bool(
             "auth.check_breached_passwords",
             "Check breached passwords",
-            "Reject passwords found in known breaches.",
-            true
+            "Reject passwords found in known breaches. Off by default.",
+            false
           ),
         ],
       },
@@ -1176,6 +1207,19 @@ export const SETTING_GROUPS: SettingGroup[] = [
             "Days a sign-in token stays valid.",
             30,
             "days"
+          ),
+          f.int(
+            "auth.staff_token_ttl_hours",
+            "Staff session length",
+            "Hours an admin or assistant sign-in stays valid, wherever they sign in.",
+            12,
+            "hours"
+          ),
+          f.bool(
+            "auth.require_staff_2fa",
+            "Require 2FA for staff",
+            "Admins and assistants must turn on two-factor before using the admin panel.",
+            true
           ),
           f.bool(
             "auth.notify_new_login",

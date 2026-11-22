@@ -17,8 +17,10 @@ export interface Column<T> {
   id: string
   header: React.ReactNode
   cell: (row: T) => React.ReactNode
-  /** Makes the column sortable. */
+  /** Makes the column sortable in the browser. */
   sortValue?: (row: T) => string | number
+  /** Server-paged tables only: the server sort key this column's header picks. */
+  serverSort?: string
   className?: string
   align?: "left" | "right"
 }
@@ -37,6 +39,29 @@ interface DataTableProps<T> {
   /** Minimum table width before it scrolls sideways. */
   minWidth?: number
   caption?: string
+  /**
+   * Server paging. Rows are shown as given (one page), the footer follows
+   * the server's meta, and headers with `serverSort` pick a server sort;
+   * clicking the active one again goes back to the default order.
+   */
+  server?: ServerPaging
+  /**
+   * Below the md breakpoint, show each row as this card instead of the
+   * table (which then appears from md up). Row actions are not added to the
+   * card: put them in it yourself.
+   */
+  mobileCard?: (row: T) => React.ReactNode
+}
+
+export interface ServerPaging {
+  page: number
+  lastPage: number
+  total: number
+  perPage: number
+  onPageChange: (page: number) => void
+  sort?: string | null
+  onSortChange?: (sort: string | null) => void
+  loading?: boolean
 }
 
 export function DataTable<T>({
@@ -50,6 +75,8 @@ export function DataTable<T>({
   empty = { title: "Nothing here yet" },
   minWidth = 760,
   caption,
+  server,
+  mobileCard,
 }: DataTableProps<T>) {
   const [sort, setSort] = React.useState(initialSort ?? null)
   const [page, setPage] = React.useState(1)
@@ -67,9 +94,16 @@ export function DataTable<T>({
     })
   }, [rows, columns, sort])
 
-  const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
-  const safePage = Math.min(page, pages)
-  const pageRows = sorted.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const pages = server
+    ? Math.max(1, server.lastPage)
+    : Math.max(1, Math.ceil(sorted.length / pageSize))
+  const safePage = server ? server.page : Math.min(page, pages)
+  const pageRows = server
+    ? rows
+    : sorted.slice((safePage - 1) * pageSize, safePage * pageSize)
+  const total = server ? server.total : sorted.length
+  const perPage = server ? server.perPage : pageSize
+  const goTo = (p: number) => (server ? server.onPageChange(p) : setPage(p))
 
   const toggleSort = (id: string) => {
     setSort((s) =>
@@ -85,31 +119,57 @@ export function DataTable<T>({
       {toolbar && (
         <div
           className="flex flex-wrap items-center gap-2.5 border-b p-3.5 sm:p-4"
-          onChangeCapture={() => setPage(1)}
+          onChangeCapture={() => !server && setPage(1)}
         >
           {toolbar}
         </div>
       )}
 
-      <div className="relative scrollbar-thin overflow-x-auto">
+      {mobileCard && pageRows.length > 0 && (
+        <ul
+          aria-label={caption}
+          className={cn(
+            "divide-y transition-opacity md:hidden",
+            server?.loading && "opacity-60"
+          )}
+        >
+          {pageRows.map((row) => (
+            <li key={getKey(row)} className="p-4">
+              {mobileCard(row)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div
+        className={cn(
+          "relative scrollbar-thin overflow-x-auto",
+          mobileCard && "hidden md:block"
+        )}
+      >
         <table className="w-full text-sm" style={{ minWidth }}>
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
               {columns.map((c) => {
-                const active = sort?.id === c.id
+                const serverSortable = Boolean(server && c.serverSort)
+                const active = server
+                  ? serverSortable && server.sort === c.serverSort
+                  : sort?.id === c.id
+                const dir = server ? "desc" : sort?.dir
                 const Icon = !active
                   ? ArrowUpDown
-                  : sort?.dir === "asc"
+                  : dir === "asc"
                     ? ArrowUp
                     : ArrowDown
+                const sortable = server ? serverSortable : Boolean(c.sortValue)
                 return (
                   <th
                     key={c.id}
                     scope="col"
                     aria-sort={
                       active
-                        ? sort?.dir === "asc"
+                        ? dir === "asc"
                           ? "ascending"
                           : "descending"
                         : undefined
@@ -119,10 +179,16 @@ export function DataTable<T>({
                       c.align === "right" ? "text-right" : "text-left"
                     )}
                   >
-                    {c.sortValue ? (
+                    {sortable ? (
                       <button
                         type="button"
-                        onClick={() => toggleSort(c.id)}
+                        onClick={() =>
+                          server
+                            ? server.onSortChange?.(
+                                active ? null : (c.serverSort ?? null)
+                              )
+                            : toggleSort(c.id)
+                        }
                         className="inline-flex items-center gap-1.5 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                       >
                         {c.header}
@@ -143,7 +209,12 @@ export function DataTable<T>({
               )}
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody
+            className={cn(
+              "divide-y transition-opacity",
+              server?.loading && "opacity-60"
+            )}
+          >
             {pageRows.map((row) => (
               <tr
                 key={getKey(row)}
@@ -168,21 +239,23 @@ export function DataTable<T>({
             ))}
           </tbody>
         </table>
-
-        {pageRows.length === 0 && (
-          <EmptyState
-            icon={Inbox}
-            title={empty.title}
-            description={empty.description}
-          />
-        )}
       </div>
+
+      {pageRows.length === 0 && !(server?.loading && total === 0) && (
+        <EmptyState
+          icon={Inbox}
+          title={empty.title}
+          description={empty.description}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
         <span>
-          {sorted.length === 0
-            ? "0 results"
-            : `${(safePage - 1) * pageSize + 1}-${Math.min(safePage * pageSize, sorted.length)} of ${sorted.length}`}
+          {server?.loading && total === 0
+            ? "Loading…"
+            : total === 0
+              ? "0 results"
+              : `${(safePage - 1) * perPage + 1}-${Math.min((safePage - 1) * perPage + pageRows.length, total)} of ${total}`}
         </span>
         {pages > 1 && (
           <div className="flex items-center gap-1.5">
@@ -190,8 +263,8 @@ export function DataTable<T>({
               variant="outline"
               size="icon-sm"
               aria-label="Previous page"
-              disabled={safePage <= 1}
-              onClick={() => setPage(safePage - 1)}
+              disabled={safePage <= 1 || server?.loading}
+              onClick={() => goTo(safePage - 1)}
             >
               <ChevronLeft />
             </Button>
@@ -202,8 +275,8 @@ export function DataTable<T>({
               variant="outline"
               size="icon-sm"
               aria-label="Next page"
-              disabled={safePage >= pages}
-              onClick={() => setPage(safePage + 1)}
+              disabled={safePage >= pages || server?.loading}
+              onClick={() => goTo(safePage + 1)}
             >
               <ChevronRight />
             </Button>

@@ -2,131 +2,186 @@ import * as React from "react"
 import { Link, useParams } from "react-router-dom"
 import {
   CheckCheck,
-  Eye,
-  KeyRound,
-  QrCode,
+  Loader2,
   RefreshCw,
   RotateCcw,
 } from "lucide-react"
+import { useAuth } from "@/auth/auth"
 import { Button } from "@/components/ui/button"
-import { useConfirm } from "@/components/ui/modal"
-import { Textarea } from "@/components/ui/kit"
+import { Badge } from "@/components/ui/kit"
 import { ReasonDialog } from "@/components/ui/reason-dialog"
 import {
+  Avatar,
   DetailList,
+  JsonBlock,
   Mono,
   Notice,
   PageHeader,
   SectionCard,
-  UserCell,
 } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
-import { useAuth } from "@/auth/auth"
-import { providerById } from "@/data/catalog"
-import { humanize, shortId, tierLabel, verticalLabel } from "@/data/common"
-import { walletBalance } from "@/data/finance"
+import { humanize, tierLabel, verticalLabel } from "@/data/common"
+import { ApiError, errorMessage } from "@/lib/api/client"
 import {
-  orderByUuid,
-  type Order,
+  amount,
+  completeOrder,
+  getOrder,
+  orderActions,
+  orderNumber,
+  recheckOrder,
+  refundOrder,
+  type AdminOrderDetail,
   type OrderActor,
   type OrderEvent,
-} from "@/data/orders"
+} from "@/lib/api/orders"
+import { getUser } from "@/lib/api/users"
 import { NotFoundPage } from "@/pages/errors"
-import { dateTime, fullDateTime, usd, usd4 } from "@/lib/format"
-import { useMockAction, usePageTitle } from "@/lib/hooks"
+import {
+  useCompletionFields,
+  VerticalDetails,
+} from "@/pages/orders/order-vertical"
+import { dateTime, fullDateTime, money, num, usd4 } from "@/lib/format"
+import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
+
+/** While the outcome is open, keep the page current. */
+const POLL_MS = 15_000
 
 const ACTOR_LABEL: Record<OrderActor, string> = {
   system: "System",
   user: "Customer",
-  admin: "Admin",
+  admin: "Staff",
   webhook: "Supplier webhook",
   cron: "Scheduler",
 }
 
+const fmt = (m: { amount: string; currency: string }) =>
+  money(Number(m.amount), m.currency)
+
+const isOpen = (status: string) =>
+  ["pending", "active", "needs_review"].includes(status)
+
 export function OrderDetailPage() {
-  const { uuid } = useParams()
-  const found = uuid ? orderByUuid(uuid) : undefined
-  if (!found) return <NotFoundPage />
-  return <OrderDetail key={found.uuid} initial={found} />
-}
+  const { uuid = "" } = useParams()
+  const [order, setOrder] = React.useState<AdminOrderDetail | null>(null)
+  const [error, setError] = React.useState<unknown>(null)
+  const [version, setVersion] = React.useState(0)
 
-function OrderDetail({ initial }: { initial: Order }) {
-  const { isAdmin } = useAuth()
-  const toast = useToast()
-  const run = useMockAction()
-  const [order, setOrder] = React.useState(initial)
-  const [dialog, setDialog] = React.useState<"refund" | "complete" | null>(null)
-  usePageTitle(`Order ${shortId(order.uuid)}`)
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    getOrder(uuid, ctrl.signal)
+      .then((o) => {
+        setOrder(o)
+        setError(null)
+      })
+      .catch((err) => !ctrl.signal.aborted && setError(err))
+    return () => ctrl.abort()
+  }, [uuid, version])
 
-  const provider = providerById(order.provider_id)
-  const terminal = ["completed", "cancelled", "refunded", "failed"].includes(
-    order.status
-  )
-  const canRefund =
-    isAdmin && order.refunded === null && order.status !== "pending"
-  const canComplete =
-    isAdmin &&
-    ["pending", "active", "needs_review", "failed"].includes(order.status)
+  const reload = React.useCallback(() => setVersion((v) => v + 1), [])
 
-  const addEvent = (
-    to: Order["status"],
-    note: string,
-    patch: Partial<Order> = {}
-  ) =>
-    setOrder((o) => {
-      const event: OrderEvent = {
-        id: Math.max(0, ...o.events.map((e) => e.id)) + 1,
-        from_status: o.status,
-        to_status: to,
-        actor: "admin",
-        actor_id: 1,
-        note,
-        created_at: new Date().toISOString(),
-      }
-      return { ...o, ...patch, status: to, events: [...o.events, event] }
-    })
+  const open = order?.uuid === uuid && isOpen(order.status)
+  React.useEffect(() => {
+    if (!open) return
+    const id = window.setInterval(reload, POLL_MS)
+    return () => window.clearInterval(id)
+  }, [open, reload])
 
-  const recheck = async () => {
-    await run({
-      loading: "Asking the supplier…",
-      success: "Supplier checked",
-    })
-    setOrder((o) => ({ ...o, check_attempts: o.check_attempts + 1 }))
+  if (error instanceof ApiError && (error.status === 404 || error.status === 422))
+    return <NotFoundPage />
+  if (!order || order.uuid !== uuid) {
+    return error ? (
+      <Notice tone="danger" title="Couldn't load this order">
+        {errorMessage(error)}{" "}
+        <button
+          type="button"
+          onClick={reload}
+          className="font-medium text-primary hover:underline"
+        >
+          Try again
+        </button>
+      </Notice>
+    ) : (
+      <div className="flex justify-center py-20">
+        <Loader2 className="size-6 animate-spin text-primary" />
+      </div>
+    )
   }
 
-  const margin = order.total_price - order.cost_usd
-  const marginPct = order.cost_usd > 0 ? (margin / order.cost_usd) * 100 : 0
+  return <OrderDetail order={order} onChange={setOrder} reload={reload} />
+}
+
+function OrderDetail({
+  order,
+  onChange,
+  reload,
+}: {
+  order: AdminOrderDetail
+  onChange: (o: AdminOrderDetail) => void
+  reload: () => void
+}) {
+  const { isAdmin } = useAuth()
+  const toast = useToast()
+  const [dialog, setDialog] = React.useState<"refund" | "complete" | null>(null)
+  const [rechecking, setRechecking] = React.useState(false)
+  const number = orderNumber(order.uuid)
+  usePageTitle(`Order #${number}`)
+
+  const blocked = orderActions(order, isAdmin)
+  const remaining = amount(order.total_price) - amount(order.refunded)
+
+  const recheck = async () => {
+    setRechecking(true)
+    try {
+      onChange(await recheckOrder(order.uuid))
+      toast.success(
+        "Check queued",
+        "The supplier is being asked now. This page updates when it answers."
+      )
+      // The job usually lands within seconds; look again shortly.
+      window.setTimeout(reload, 4000)
+    } catch (err) {
+      toast.error("Couldn't recheck", errorMessage(err))
+    } finally {
+      setRechecking(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         back={{ to: "/orders", label: "Orders" }}
-        title={`Order #${shortId(order.uuid)}`}
+        title={`Order #${number}`}
         meta={<StatusBadge status={order.status} />}
         description={`${verticalLabel(order.vertical)} · ${order.description} · placed ${dateTime(order.created_at)}`}
         actions={
           <>
-            <Button variant="outline" disabled={terminal} onClick={recheck}>
-              <RefreshCw /> Recheck with supplier
-            </Button>
+            <ActionButton
+              blockedBy={blocked.recheck}
+              onClick={recheck}
+              busy={rechecking}
+              icon={RefreshCw}
+            >
+              Recheck with supplier
+            </ActionButton>
             {isAdmin && (
               <>
-                <Button
-                  variant="outline"
-                  disabled={!canComplete}
+                <ActionButton
+                  blockedBy={blocked.complete}
                   onClick={() => setDialog("complete")}
+                  icon={CheckCheck}
                 >
-                  <CheckCheck /> Mark complete
-                </Button>
-                <Button
-                  variant="destructive"
-                  disabled={!canRefund}
+                  Mark complete
+                </ActionButton>
+                <ActionButton
+                  blockedBy={blocked.refund}
                   onClick={() => setDialog("refund")}
+                  icon={RotateCcw}
+                  destructive
                 >
-                  <RotateCcw /> Refund
-                </Button>
+                  Refund
+                </ActionButton>
               </>
             )}
           </>
@@ -140,374 +195,523 @@ function OrderDetail({ initial }: { initial: Order }) {
       )}
       {order.status === "needs_review" && (
         <Notice tone="warning" title="Needs a person to look at it">
-          The supplier status is unknown after {order.check_attempts} checks.
-          Confirm the result with the supplier, then mark the order complete or
-          refund it.
+          The supplier's answer is unknown after {num(order.check_attempts)}{" "}
+          check{order.check_attempts === 1 ? "" : "s"}
+          {order.failure_reason ? ` (${order.failure_reason})` : ""}. Confirm
+          the result with the supplier, then{" "}
+          {isAdmin
+            ? "mark the order complete or refund it."
+            : "ask an admin to complete or refund it."}
+        </Notice>
+      )}
+      {!order.provider.is_enabled && isOpen(order.status) && (
+        <Notice tone="warning" title="This supplier is switched off">
+          Rechecks still work, but no new orders go to{" "}
+          {isAdmin ? order.provider.slug : order.server}.
         </Notice>
       )}
       {!isAdmin && (
         <Notice title="Assistant access">
-          You can recheck orders with the supplier. Refunds and manual
-          completion are limited to admins.
+          You can recheck orders with the supplier. Refunds, manual completion,
+          credentials, eSIM profiles and margins are limited to admins.
         </Notice>
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
           <SectionCard title="Summary">
             <DetailList
               items={[
                 ["Status", <StatusBadge key="s" status={order.status} />],
                 ["Service", verticalLabel(order.vertical)],
                 ["Item", order.description],
-                ["Quantity", order.quantity.toLocaleString("en-US")],
-                ["Unit price", usd4(order.unit_price)],
+                ["Quantity", num(order.quantity)],
+                ["Unit price", fmt(order.unit_price)],
                 [
                   "Total charged",
                   <span key="t" className="font-semibold">
-                    {usd(order.total_price)}
+                    {fmt(order.total_price)}
                   </span>,
                 ],
                 [
                   "Refunded",
-                  order.refunded === null ? "No" : usd(order.refunded),
+                  order.refunded
+                    ? `${fmt(order.refunded)}${remaining > 0 ? " (partial)" : ""}`
+                    : "No",
                 ],
                 ["Placed", fullDateTime(order.created_at)],
-                [
-                  "Completed",
-                  order.completed_at ? fullDateTime(order.completed_at) : "—",
-                ],
+                ...optionalDates(order),
               ]}
             />
           </SectionCard>
 
-          <SectionCard
-            title={`${humanize(order.vertical)} details`}
-            description="What the supplier returned for this order."
-          >
-            <DetailList
-              items={Object.entries(order.details).map(([k, v]) => [
-                humanize(k),
-                typeof v === "boolean"
-                  ? v
-                    ? "Yes"
-                    : "No"
-                  : v === ""
-                    ? "—"
-                    : String(v),
-              ])}
-            />
-          </SectionCard>
+          <VerticalDetails order={order} isAdmin={isAdmin} />
 
-          {order.vertical === "logs" && (
-            <CredentialsCard order={order} isAdmin={isAdmin} />
-          )}
-          {order.vertical === "esim" && (
-            <EsimProfileCard order={order} isAdmin={isAdmin} />
-          )}
-
-          <SectionCard
-            title="Timeline"
-            description="Every status change, who made it and why."
-          >
-            <ol>
-              {order.events.map((e, i) => (
-                <li key={e.id} className="relative flex gap-3 pb-5 last:pb-0">
-                  {i < order.events.length - 1 && (
-                    <span className="absolute top-5 left-[7px] h-full w-px bg-border" />
-                  )}
-                  <span
-                    className={cn(
-                      "relative mt-1 size-4 shrink-0 rounded-full border-2 bg-card",
-                      i === order.events.length - 1
-                        ? "border-primary bg-primary"
-                        : "border-input"
-                    )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <StatusBadge status={e.to_status} />
-                      <span className="text-xs text-muted-foreground">
-                        {ACTOR_LABEL[e.actor]}
-                        {" · "}
-                        {dateTime(e.created_at)}
-                      </span>
-                    </div>
-                    {e.note && <p className="mt-1 text-sm">{e.note}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </SectionCard>
+          <Timeline events={order.events} />
         </div>
 
-        <div className="space-y-4">
-          <SectionCard title="Customer">
-            <div className="space-y-3">
-              <UserCell id={order.user_id} />
-              <DetailList
-                items={[
-                  ["Tier at purchase", tierLabel(order.tier_at_purchase)],
-                  ["Wallet balance", usd(walletBalance(order.user_id))],
-                ]}
-              />
-              <Link
-                to={`/users/${order.user_id}/orders`}
-                className="inline-block text-[13px] font-medium text-primary hover:underline"
-              >
-                All orders from this customer
-              </Link>
-            </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Pricing and margin"
-            description="Visible to staff only."
-          >
+        <div className="min-w-0 space-y-4">
+          <CustomerCard order={order} />
+          {order.can_see_money && <PricingCard order={order} />}
+          <SupplierCard order={order} isAdmin={isAdmin} />
+          <SectionCard title="Identifiers">
             <DetailList
               items={[
-                ["Charged", usd4(order.total_price)],
-                ["Supplier cost", usd4(order.cost_usd)],
+                ["Order number", <Mono key="n" copy>{number}</Mono>],
+                ["Order UUID", <Mono key="u" copy>{order.uuid}</Mono>],
                 [
-                  "Margin",
-                  <span
-                    key="m"
-                    className={cn(
-                      "font-semibold",
-                      margin < 0 ? "text-destructive" : "text-success"
-                    )}
-                  >
-                    {usd4(margin)} ({marginPct.toFixed(1)}%)
-                  </span>,
-                ],
-              ]}
-            />
-          </SectionCard>
-
-          <SectionCard
-            title="Supplier"
-            description="Real supplier names are never shown to customers."
-          >
-            <DetailList
-              items={[
-                ["Server shown", provider?.label ?? "—"],
-                [
-                  "Supplier",
-                  provider ? (
-                    <Link
-                      key="p"
-                      to="/providers"
-                      className="font-medium text-primary hover:underline"
-                    >
-                      {provider.slug}
-                    </Link>
+                  "Purchase entry",
+                  order.purchase_reference ? (
+                    <Mono key="p">{order.purchase_reference}</Mono>
                   ) : (
                     "—"
                   ),
                 ],
                 [
-                  "Supplier reference",
-                  order.provider_reference ? (
-                    <Mono key="r" copy>
-                      {order.provider_reference}
-                    </Mono>
-                  ) : (
-                    "Not sent yet"
-                  ),
+                  "Refund entry",
+                  order.refund_entry_id ? `#${order.refund_entry_id}` : "—",
                 ],
                 [
-                  "Client reference",
-                  <Mono key="c" copy>
-                    {order.client_reference}
-                  </Mono>,
-                ],
-                [
-                  "Idempotency key",
-                  <Mono key="i">{order.idempotency_key}</Mono>,
-                ],
-                ["Status checks", order.check_attempts],
-                [
-                  "Next check",
-                  order.next_check_at ? dateTime(order.next_check_at) : "—",
+                  "Last updated",
+                  order.updated_at ? dateTime(order.updated_at) : "—",
                 ],
               ]}
             />
           </SectionCard>
-
-          <SectionCard title="Identifiers">
-            <DetailList
-              items={[
-                [
-                  "Order UUID",
-                  <Mono key="u" copy>
-                    {order.uuid}
-                  </Mono>,
-                ],
-              ]}
-            />
-          </SectionCard>
+          {order.input && Object.keys(order.input).length > 0 && (
+            <SectionCard
+              title="Order input"
+              description="What the customer asked for, as stored."
+            >
+              <JsonBlock value={order.input} />
+            </SectionCard>
+          )}
         </div>
       </div>
 
       <ReasonDialog
         open={dialog === "refund"}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={`Refund order #${shortId(order.uuid)}?`}
-        description={`${usd(order.total_price)} goes back to the customer's wallet. This cannot be undone.`}
+        title={`Refund order #${number}?`}
+        description={
+          <>
+            {money(remaining, order.total_price.currency)} goes back to the
+            customer's wallet.
+            {order.status === "active" &&
+              " The order is cancelled first, with your reason standing in for the supplier's confirmation."}{" "}
+            This can't be undone.
+          </>
+        }
         confirmLabel="Refund order"
         tone="danger"
         onSubmit={async (reason) => {
-          await run({
-            loading: "Refunding…",
-            success: `${usd(order.total_price)} refunded`,
-          })
-          addEvent("refunded", reason, {
-            refunded: order.total_price,
-            refunded_at: new Date().toISOString(),
-          })
+          try {
+            const next = await refundOrder(order.uuid, reason)
+            onChange(next)
+            toast.success(
+              "Order refunded",
+              next.refunded ? `${fmt(next.refunded)} back in the wallet.` : undefined
+            )
+          } catch (err) {
+            toast.error("Couldn't refund", errorMessage(err))
+            throw err
+          }
         }}
       />
-      <ReasonDialog
+      <CompleteDialog
+        order={order}
         open={dialog === "complete"}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={`Mark order #${shortId(order.uuid)} complete?`}
-        description="Use this when the supplier delivered but our status never updated. The customer is notified."
-        confirmLabel="Mark complete"
-        tone="success"
-        onSubmit={async (reason) => {
-          await run({
-            loading: "Completing…",
-            success: "Order marked complete",
-          })
-          addEvent("completed", reason, {
-            completed_at: new Date().toISOString(),
-          })
-          toast.info(
-            "Customer notified",
-            "They received an order-completed message."
-          )
-        }}
+        onDone={onChange}
       />
     </div>
   )
 }
 
-/* --------------------------- Sensitive deliverables ------------------------ */
-
-function useRevealGuard() {
-  const confirm = useConfirm()
-  const toast = useToast()
-  return async (what: string) => {
-    const ok = await confirm({
-      title: `Reveal ${what}?`,
-      description: "This is recorded in the audit log with your name.",
-      confirmLabel: "Reveal",
-      tone: "warning",
-    })
-    if (ok)
-      toast.info(
-        "Access logged",
-        `Revealing ${what} was added to the audit log.`
-      )
-    return ok
-  }
+/** A header action that stays visible when not allowed, with the reason on hover. */
+function ActionButton({
+  blockedBy,
+  onClick,
+  busy = false,
+  icon: Icon,
+  destructive = false,
+  children,
+}: {
+  blockedBy: string | null
+  onClick: () => void
+  busy?: boolean
+  icon: React.ElementType
+  destructive?: boolean
+  children: React.ReactNode
+}) {
+  const button = (
+    <Button
+      variant={destructive ? "destructive" : "outline"}
+      disabled={blockedBy !== null || busy}
+      onClick={onClick}
+    >
+      {busy ? <Loader2 className="animate-spin" /> : <Icon />}
+      {children}
+    </Button>
+  )
+  // Disabled buttons don't fire pointer events, so the title sits on a wrapper.
+  return blockedBy ? (
+    <span title={blockedBy} className="cursor-not-allowed">
+      {button}
+      <span className="sr-only">{blockedBy}</span>
+    </span>
+  ) : (
+    button
+  )
 }
 
-function CredentialsCard({
+function optionalDates(o: AdminOrderDetail): [string, React.ReactNode][] {
+  const rows: [string, string | null][] = [
+    ["Completed", o.completed_at],
+    ["Cancelled", o.cancelled_at],
+    ["Refunded at", o.refunded_at],
+    ["Expires", o.expires_at],
+    ["Refundable until", o.refundable_until],
+  ]
+  return rows
+    .filter(([, v]) => v)
+    .map(([label, v]) => [label, fullDateTime(v as string)])
+}
+
+/* ------------------------------- Side cards -------------------------------- */
+
+function CustomerCard({ order }: { order: AdminOrderDetail }) {
+  const [balance, setBalance] = React.useState<string | null>(null)
+  const u = order.user
+
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    getUser(order.user_id, ctrl.signal)
+      .then((user) =>
+        setBalance(user.wallet_balance ? fmt(user.wallet_balance) : null)
+      )
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [order.user_id])
+
+  return (
+    <SectionCard title="Customer">
+      <div className="space-y-3">
+        {u ? (
+          <Link
+            to={`/users/${u.id}`}
+            className="group flex min-w-0 items-center gap-3"
+          >
+            <Avatar name={u.full_name || u.username} />
+            <div className="min-w-0">
+              <p className="truncate font-medium group-hover:text-primary">
+                {u.full_name || `@${u.username}`}
+                {u.deleted && (
+                  <Badge tone="danger" className="ml-2">
+                    Deleted
+                  </Badge>
+                )}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                @{u.username} · {u.email}
+              </p>
+            </div>
+          </Link>
+        ) : (
+          <p className="text-sm text-muted-foreground">User #{order.user_id}</p>
+        )}
+        <DetailList
+          items={[
+            ["Tier at purchase", tierLabel(order.tier_at_purchase)],
+            ["Wallet balance", balance ?? "—"],
+          ]}
+        />
+        <Link
+          to={`/users/${order.user_id}/orders`}
+          className="inline-block text-[13px] font-medium text-primary hover:underline"
+        >
+          All orders from this customer
+        </Link>
+      </div>
+    </SectionCard>
+  )
+}
+
+function PricingCard({ order }: { order: AdminOrderDetail }) {
+  const total = amount(order.total_price)
+  const cost = amount(order.cost_usd)
+  const margin = amount(order.margin)
+  const pct = cost > 0 ? (margin / cost) * 100 : null
+  const p = order.pricing ?? {}
+  const markup =
+    p.markup_type && p.markup_value !== undefined
+      ? p.markup_type === "percent"
+        ? `${Number(p.markup_value)}%`
+        : `${usd4(Number(p.markup_value))} flat`
+      : "—"
+
+  return (
+    <SectionCard title="Pricing and margin" description="Admins only.">
+      <DetailList
+        items={[
+          ["Charged", usd4(total)],
+          ["Supplier cost", usd4(cost)],
+          [
+            "Margin",
+            <span
+              key="m"
+              className={cn(
+                "font-semibold tabular-nums",
+                margin < 0 ? "text-destructive" : "text-success"
+              )}
+            >
+              {usd4(margin)}
+              {pct !== null && ` (${pct.toFixed(1)}%)`}
+            </span>,
+          ],
+          ...(p.cost_currency && p.cost_currency !== "USD"
+            ? ([
+                [
+                  "Cost in supplier currency",
+                  money(Number(p.cost ?? 0) * Number(p.quantity ?? 1), p.cost_currency),
+                ],
+                ["FX rate", p.fx_rate ?? "—"],
+              ] as [string, React.ReactNode][])
+            : []),
+          ["Markup", markup],
+          ["Price override", p.override_id ? `#${p.override_id}` : "None"],
+          ["Minimum margin applied", p.min_margin_applied ? "Yes" : "No"],
+          ["Quoted", p.quoted_at ? fullDateTime(p.quoted_at) : "—"],
+        ]}
+      />
+    </SectionCard>
+  )
+}
+
+function SupplierCard({
   order,
   isAdmin,
 }: {
-  order: Order
+  order: AdminOrderDetail
   isAdmin: boolean
 }) {
-  const guard = useRevealGuard()
-  const [shown, setShown] = React.useState(false)
-  const delivered = order.details.delivered === true
   return (
     <SectionCard
-      title="Delivered credentials"
-      description="Stored encrypted. Only admins can reveal them."
-      action={
-        isAdmin && delivered && !shown ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={async () => setShown(await guard("account credentials"))}
-          >
-            <Eye /> Reveal
-          </Button>
-        ) : undefined
-      }
+      title="Supplier"
+      description="Real supplier names are never shown to customers."
     >
-      {!delivered ? (
-        <p className="text-sm text-muted-foreground">Nothing delivered yet.</p>
-      ) : shown ? (
-        <Textarea
-          readOnly
-          value={`login: demo.account+${shortId(order.uuid).toLowerCase()}@mail.com\npassword: Kx9#mQ2vLp\nrecovery: rec.${shortId(order.uuid).toLowerCase()}@mail.com`}
-          className="font-mono text-[12px]"
-        />
+      <DetailList
+        items={[
+          ["Server shown", order.server],
+          [
+            "Supplier",
+            <span key="p" className="inline-flex items-center gap-2">
+              {isAdmin ? (
+                <Link
+                  to="/providers"
+                  className="font-medium text-primary hover:underline"
+                >
+                  {order.provider.slug}
+                </Link>
+              ) : (
+                order.provider.slug
+              )}
+              {!order.provider.is_enabled && <Badge tone="neutral">Off</Badge>}
+            </span>,
+          ],
+          [
+            "Supplier reference",
+            order.provider_reference ? (
+              <Mono key="r" copy>
+                {order.provider_reference}
+              </Mono>
+            ) : (
+              "Not sent yet"
+            ),
+          ],
+          [
+            "Client reference",
+            order.client_reference ? (
+              <Mono key="c" copy>
+                {order.client_reference}
+              </Mono>
+            ) : (
+              "—"
+            ),
+          ],
+          ["Service key", <Mono key="k">{order.service_key}</Mono>],
+          [
+            "Idempotency key",
+            order.idempotency_key ? (
+              <Mono key="i">{order.idempotency_key}</Mono>
+            ) : (
+              "—"
+            ),
+          ],
+          ["Status checks", num(order.check_attempts)],
+          [
+            "Next check",
+            order.next_check_at ? dateTime(order.next_check_at) : "—",
+          ],
+        ]}
+      />
+    </SectionCard>
+  )
+}
+
+/* -------------------------------- Timeline --------------------------------- */
+
+/** Machine notes like "recheck_requested" read as words; staff reasons stay as typed. */
+const noteText = (note: string) =>
+  /^[a-z0-9_]+$/.test(note) ? humanize(note) : note
+
+function actorText(e: OrderEvent) {
+  const base = ACTOR_LABEL[e.actor] ?? humanize(e.actor)
+  if (e.actor_name) return `${base} · @${e.actor_name}`
+  return e.actor_id && (e.actor === "admin" || e.actor === "user")
+    ? `${base} #${e.actor_id}`
+    : base
+}
+
+function Timeline({ events }: { events: OrderEvent[] }) {
+  return (
+    <SectionCard
+      title="Timeline"
+      description="Every status change and note, who made it and why."
+    >
+      {events.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No events recorded.</p>
       ) : (
-        <div className="flex items-center gap-3 rounded-lg bg-muted px-3 py-3 text-sm text-muted-foreground">
-          <KeyRound className="size-4" />
-          {order.quantity} credential{order.quantity === 1 ? "" : "s"} · hidden
-        </div>
+        <ol>
+          {events.map((e, i) => {
+            const change = e.from_status !== e.to_status
+            const last = i === events.length - 1
+            const data = e.data && Object.keys(e.data).length > 0 ? e.data : null
+            return (
+              <li key={e.id} className="relative flex gap-3 pb-5 last:pb-0">
+                {!last && (
+                  <span className="absolute top-5 left-[7px] h-full w-px bg-border" />
+                )}
+                <span
+                  className={cn(
+                    "relative mt-1 shrink-0 rounded-full border-2 bg-card",
+                    change ? "size-4" : "mx-[3px] mt-1.5 size-2.5",
+                    change && last ? "border-primary bg-primary" : "border-input"
+                  )}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {change ? (
+                      <StatusBadge status={e.to_status} />
+                    ) : (
+                      <span className="text-[13px] font-medium">Note</span>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      {actorText(e)} · {dateTime(e.created_at)}
+                    </span>
+                  </div>
+                  {e.note && (
+                    <p className="mt-1 text-sm break-words">{noteText(e.note)}</p>
+                  )}
+                  {data && (
+                    <details className="mt-1.5 text-xs">
+                      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                        Event data
+                      </summary>
+                      <JsonBlock value={data} className="mt-1.5" />
+                    </details>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
       )}
     </SectionCard>
   )
 }
 
-function EsimProfileCard({
+/* ----------------------------- Complete dialog ----------------------------- */
+
+function CompleteDialog({
   order,
-  isAdmin,
+  open,
+  onOpenChange,
+  onDone,
 }: {
-  order: Order
-  isAdmin: boolean
+  order: AdminOrderDetail
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone: (o: AdminOrderDetail) => void
 }) {
-  const guard = useRevealGuard()
-  const [shown, setShown] = React.useState(false)
+  // Fresh fields every time the dialog opens.
+  const [session, setSession] = React.useState(0)
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setSession((s) => s + 1)
+  }
   return (
-    <SectionCard
-      title="eSIM profile"
-      description="QR code and activation data."
-      action={
-        isAdmin && !shown ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={async () => setShown(await guard("the eSIM profile"))}
-          >
-            <Eye /> Reveal
-          </Button>
-        ) : undefined
-      }
+    <CompleteDialogBody
+      key={session}
+      order={order}
+      open={open}
+      onOpenChange={onOpenChange}
+      onDone={onDone}
+    />
+  )
+}
+
+function CompleteDialogBody({
+  order,
+  open,
+  onOpenChange,
+  onDone,
+}: {
+  order: AdminOrderDetail
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone: (o: AdminOrderDetail) => void
+}) {
+  const toast = useToast()
+  const fields = useCompletionFields(order)
+  const [fieldError, setFieldError] = React.useState<string | null>(null)
+
+  return (
+    <ReasonDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Mark order #${orderNumber(order.uuid)} complete?`}
+      description="Use this when the supplier delivered but our status never updated. The customer is notified and keeps the charge."
+      confirmLabel="Mark complete"
+      tone="success"
+      placeholder="How you confirmed delivery. Shown in the audit log."
+      onSubmit={async (reason) => {
+        const { payload, error } = fields.build()
+        if (error) {
+          setFieldError(error)
+          throw new Error(error)
+        }
+        setFieldError(null)
+        try {
+          onDone(await completeOrder(order.uuid, reason, payload))
+          toast.success("Order marked complete", "The customer was notified.")
+        } catch (err) {
+          toast.error("Couldn't complete", errorMessage(err))
+          throw err
+        }
+      }}
     >
-      {shown ? (
-        <div className="flex flex-wrap items-center gap-5">
-          <div className="flex size-28 items-center justify-center rounded-xl border bg-white text-black">
-            <QrCode className="size-20" />
-          </div>
-          <DetailList
-            className="min-w-56 flex-1"
-            items={[
-              ["SM-DP+ address", <Mono key="a">smdp.goflexa-demo.net</Mono>],
-              [
-                "Activation code",
-                <Mono key="b" copy>{`GF-${shortId(order.uuid)}-ACT`}</Mono>,
-              ],
-              [
-                "ICCID",
-                <Mono key="c">{String(order.details.iccid ?? "—")}</Mono>,
-              ],
-            ]}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center gap-3 rounded-lg bg-muted px-3 py-3 text-sm text-muted-foreground">
-          <QrCode className="size-4" />
-          Profile hidden
+      {fields.node && (
+        <div className="space-y-2" onChange={() => setFieldError(null)}>
+          {fields.node}
+          {fieldError && (
+            <p role="alert" className="text-xs text-destructive">
+              {fieldError}
+            </p>
+          )}
         </div>
       )}
-    </SectionCard>
+    </ReasonDialog>
   )
 }

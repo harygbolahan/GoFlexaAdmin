@@ -335,7 +335,7 @@ function AccountMenu() {
       confirmLabel: "Sign out",
     })
     if (!ok) return
-    signOut()
+    await signOut()
     navigate("/login", { replace: true })
     toast.info("Signed out", "See you soon.")
   }

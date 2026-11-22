@@ -9,7 +9,7 @@ npm run build      # typecheck + production build
 npm run lint
 ```
 
-**Everything here is mock.** Pages show sample data from `src/data/`, every action is a fake request that shows a toast, and sign-in accepts any credentials. Nothing talks to `GoFlexaBackend` yet. The data shapes mirror the backend's admin resources, so wiring a page later means swapping its `src/data` import for an API call.
+**Sign-in, the dashboard and users are live; the other pages are still mock.** Authentication (sign-in, 2FA, password reset, session, the Profile page's Password and Two-factor sections), the Dashboard (`GET /admin/dashboard`, plus `/admin/dashboard/supplier-balances` and `/admin/audit-logs` for admins) and Users (`/admin/users/*`, `/admin/wallets/{user}`, and the orders and deposits lists filtered by user) talk to `GoFlexaBackend` at `VITE_API_URL` (default `http://localhost:8000/api/v1`). Every other page shows sample data from `src/data/`, and its actions are fake requests that show a toast. The data shapes mirror the backend's admin resources, so wiring a page means swapping its `src/data` import for an API call (`src/lib/api/`).
 
 ## Pages
 
@@ -17,7 +17,7 @@ Every screen is its own route (`src/App.tsx`). Detail screens open from the list
 
 | Area | Routes |
 | --- | --- |
-| Sign-in | `/login`, `/login/two-factor`, `/forgot-password`, `/reset-password` |
+| Sign-in | `/login`, `/login/two-factor`, `/forgot-password`, `/reset-password`, `/setup-2fa` (forced while staff 2FA is required and off) |
 | Dashboard | `/` |
 | Orders | `/orders`, `/orders/:uuid` |
 | Deposits and wallets | `/deposits`, `/deposits/:id`, `/wallets` |
@@ -33,9 +33,11 @@ Every screen is its own route (`src/App.tsx`). Detail screens open from the list
 | System | `/audit-logs`, `/notifications`, `/profile` |
 | Other | `/lab` (toast and modal showcase, not in the menu), 403 and 404 pages |
 
-## Mock authentication and roles
+## Authentication and roles
 
-`src/auth/auth.tsx`. Sign in with any email and password, pick a **demo role**, then enter any six digits for 2FA. The session is kept in `localStorage`.
+`src/auth/auth.tsx`, over the shared `/api/v1/auth` endpoints. Sign in with a staff account's email or username (locally: `dev_admin` / `dev_assistant`, password `password`). A customer account is refused and its token revoked. The token is kept in `localStorage` under `goflexa.admin.token` and lasts `auth.staff_token_ttl_hours` (12 by default); a 401 returns to the sign-in page. While `auth.require_staff_2fa` is on (the default), a staff account without 2FA can only open `/setup-2fa` until it turns 2FA on.
+
+The role comes from the account (`roles.is_admin` / `roles.is_assistant`):
 
 - **Admin** sees everything.
 - **Assistant** mirrors the backend's `staff` role: orders, deposits, wallets, users, support tickets and replacements. Admin-only pages (suppliers, catalogues, pricing, settings, audit log) are hidden from the menu and show a 403 page by URL. Refund, complete, re-verify and wallet adjustments are hidden from assistants too.

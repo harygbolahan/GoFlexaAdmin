@@ -1,7 +1,9 @@
 import * as React from "react"
+import { useNavigate } from "react-router-dom"
 import {
+  KeyRound,
   Loader2,
-  QrCode,
+  LogOut,
   Save,
   Send,
   ShieldCheck,
@@ -10,9 +12,12 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge, Checkbox, Field, Input } from "@/components/ui/kit"
 import { useConfirm } from "@/components/ui/modal"
-import { Avatar, Mono, PageHeader, SectionCard } from "@/components/ui/page"
+import { Avatar, Notice, PageHeader, SectionCard } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import { useAuth } from "@/auth/auth"
+import { RecoveryCodes, TwoFactorSetupFlow } from "@/components/auth/two-factor-setup"
+import { authApi } from "@/lib/api/auth"
+import { errorMessage, fieldErrors } from "@/lib/api/client"
 import { humanize } from "@/data/common"
 import { useMockAction, usePageTitle } from "@/lib/hooks"
 
@@ -46,27 +51,40 @@ const defaultPrefs = (): Prefs =>
     ])
   )
 
+/** Matches the backend's PasswordPolicy. */
+const MIN_PASSWORD = 8
+
+type TwoFactorMode =
+  | { kind: "idle" }
+  | { kind: "setup" }
+  | { kind: "disable" }
+  | { kind: "regenerate" }
+  | { kind: "codes"; codes: string[] }
+
 export function ProfilePage() {
   usePageTitle("My profile")
-  const { user } = useAuth()
+  const { user, refresh, signOut } = useAuth()
+  const navigate = useNavigate()
   const toast = useToast()
   const confirm = useConfirm()
   const run = useMockAction()
 
   const [name, setName] = React.useState(user?.name ?? "")
   const [email, setEmail] = React.useState(user?.email ?? "")
-  const [phone, setPhone] = React.useState("+2348030000001")
+  const [phone, setPhone] = React.useState("")
   const [profileError, setProfileError] = React.useState<
     Record<string, string>
   >({})
 
   const [pw, setPw] = React.useState({ current: "", next: "", confirm: "" })
-  const [pwError, setPwError] = React.useState<Record<string, string>>({})
+  const [pwError, setPwError] = React.useState<Partial<Record<string, string>>>({})
   const [pwBusy, setPwBusy] = React.useState(false)
 
-  const [twoFactor, setTwoFactor] = React.useState(true)
-  const [showSetup, setShowSetup] = React.useState(false)
-  const [code, setCode] = React.useState("")
+  const [tfa, setTfa] = React.useState<TwoFactorMode>({ kind: "idle" })
+  const [tfaPassword, setTfaPassword] = React.useState("")
+  const [tfaCode, setTfaCode] = React.useState("")
+  const [tfaError, setTfaError] = React.useState<Partial<Record<string, string>>>({})
+  const [tfaBusy, setTfaBusy] = React.useState(false)
 
   const [prefs, setPrefs] = React.useState<Prefs>(defaultPrefs)
   const [telegramLinked, setTelegramLinked] = React.useState(false)
@@ -89,44 +107,87 @@ export function ProfilePage() {
     e.preventDefault()
     const found: Record<string, string> = {}
     if (!pw.current) found.current = "Enter your current password."
-    if (pw.next.length < 10) found.next = "Use at least 10 characters."
+    if (pw.next.length < MIN_PASSWORD) found.next = `Use at least ${MIN_PASSWORD} characters.`
     if (pw.confirm !== pw.next) found.confirm = "The passwords do not match."
     setPwError(found)
     if (Object.keys(found).length) return
     setPwBusy(true)
-    await run({
-      loading: "Updating password…",
-      success: "Password updated. Other devices were signed out.",
-    })
-    setPw({ current: "", next: "", confirm: "" })
-    setPwBusy(false)
+    try {
+      await authApi.changePassword(pw.current, pw.next, pw.confirm)
+      toast.success("Password updated", "Your other devices were signed out.")
+      setPw({ current: "", next: "", confirm: "" })
+    } catch (err) {
+      setPwError(
+        fieldErrors(err, {
+          current_password: "current",
+          password: "next",
+          password_confirmation: "confirm",
+        }) ?? { form: errorMessage(err) }
+      )
+    } finally {
+      setPwBusy(false)
+    }
   }
 
-  const disableTwoFactor = async () => {
+  const signOutEverywhere = async () => {
     const ok = await confirm({
-      title: "Turn off two-factor authentication?",
-      description: "Your account will only be protected by your password.",
-      confirmLabel: "Turn off 2FA",
+      title: "Sign out of every device?",
+      description: "This also signs you out here. You'll need your password and 2FA code to sign back in.",
+      confirmLabel: "Sign out everywhere",
       tone: "danger",
     })
     if (!ok) return
-    await run({ loading: "Turning off 2FA…", success: "2FA turned off" })
-    setTwoFactor(false)
+    await signOut({ all: true })
+    navigate("/login", { replace: true, state: { notice: "You were signed out of every device." } })
   }
 
-  const confirmSetup = async () => {
-    if (!/^\d{6}$/.test(code))
-      return toast.error(
-        "Enter the 6-digit code",
-        "Any six digits work in this demo."
+  const openTfa = (mode: TwoFactorMode) => {
+    setTfa(mode)
+    setTfaPassword("")
+    setTfaCode("")
+    setTfaError({})
+  }
+
+  const disableTwoFactor = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const found: Record<string, string> = {}
+    if (!tfaPassword) found.password = "Enter your password."
+    if (!tfaCode.trim()) found.code = "Enter a code from the app or a recovery code."
+    setTfaError(found)
+    if (Object.keys(found).length) return
+    setTfaBusy(true)
+    try {
+      await authApi.disableTwoFactor(tfaPassword, tfaCode.trim())
+      toast.success("Two-factor authentication is off")
+      openTfa({ kind: "idle" })
+      // If staff 2FA is enforced, this sends the app to the setup screen.
+      await refresh()
+    } catch (err) {
+      setTfaError(
+        fieldErrors(err, { password: "password", code: "code" }) ?? {
+          code: errorMessage(err),
+        }
       )
-    await run({
-      loading: "Verifying…",
-      success: "Two-factor authentication is on",
-    })
-    setTwoFactor(true)
-    setShowSetup(false)
-    setCode("")
+    } finally {
+      setTfaBusy(false)
+    }
+  }
+
+  const regenerateCodes = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!tfaPassword) return setTfaError({ password: "Enter your password." })
+    setTfaBusy(true)
+    try {
+      const res = await authApi.regenerateRecoveryCodes(tfaPassword)
+      openTfa({ kind: "codes", codes: res.recovery_codes })
+      toast.success("New recovery codes created", "The old ones no longer work.")
+    } catch (err) {
+      setTfaError(
+        fieldErrors(err, { password: "password" }) ?? { password: errorMessage(err) }
+      )
+    } finally {
+      setTfaBusy(false)
+    }
   }
 
   return (
@@ -179,9 +240,10 @@ export function ProfilePage() {
 
         <SectionCard
           title="Password"
-          description="Changing it signs you out of other devices."
+          description="Changing it signs you out of your other devices."
         >
           <form onSubmit={changePassword} noValidate className="space-y-4">
+            {pwError.form && <Notice tone="danger">{pwError.form}</Notice>}
             <Field label="Current password" error={pwError.current}>
               <Input
                 type="password"
@@ -194,7 +256,7 @@ export function ProfilePage() {
             <Field
               label="New password"
               error={pwError.next}
-              hint="At least 10 characters, and not found in a known breach."
+              hint={`At least ${MIN_PASSWORD} characters.`}
             >
               <Input
                 type="password"
@@ -213,10 +275,15 @@ export function ProfilePage() {
                 aria-invalid={Boolean(pwError.confirm)}
               />
             </Field>
-            <Button type="submit" disabled={pwBusy}>
-              {pwBusy && <Loader2 className="animate-spin" />}
-              Update password
-            </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="submit" disabled={pwBusy}>
+                {pwBusy && <Loader2 className="animate-spin" />}
+                Update password
+              </Button>
+              <Button type="button" variant="ghost" onClick={signOutEverywhere}>
+                <LogOut /> Sign out everywhere
+              </Button>
+            </div>
           </form>
         </SectionCard>
       </div>
@@ -225,53 +292,116 @@ export function ProfilePage() {
         title="Two-factor authentication"
         description="Staff sign-in asks for a code from your authenticator app."
         action={
-          <Badge tone={twoFactor ? "success" : "warning"}>
-            {twoFactor ? "On" : "Off"}
+          <Badge tone={user.twoFactorEnabled ? "success" : "warning"}>
+            {user.twoFactorEnabled ? "On" : "Off"}
           </Badge>
         }
       >
-        {twoFactor ? (
+        {!user.twoFactorEnabled ? (
+          tfa.kind === "setup" ? (
+            <TwoFactorSetupFlow
+              onCancel={() => openTfa({ kind: "idle" })}
+              onDone={async () => {
+                await refresh()
+                openTfa({ kind: "idle" })
+                toast.success("Two-factor authentication is on")
+              }}
+            />
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                Your account is protected by your password only.
+              </p>
+              <Button onClick={() => openTfa({ kind: "setup" })}>
+                <ShieldCheck /> Set up 2FA
+              </Button>
+            </div>
+          )
+        ) : tfa.kind === "codes" ? (
+          <div className="space-y-4">
+            <RecoveryCodes codes={tfa.codes} />
+            <Button onClick={() => openTfa({ kind: "idle" })}>Done</Button>
+          </div>
+        ) : tfa.kind === "disable" ? (
+          <form onSubmit={disableTwoFactor} noValidate className="max-w-md space-y-4">
+            <Notice tone="warning">
+              Your account will only be protected by your password. If staff 2FA
+              is required, you'll be asked to set it up again straight away (use
+              this to move to a new phone).
+            </Notice>
+            <Field label="Password" error={tfaError.password}>
+              <Input
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={tfaPassword}
+                onChange={(e) => setTfaPassword(e.target.value)}
+                aria-invalid={Boolean(tfaError.password)}
+              />
+            </Field>
+            <Field
+              label="Code from the app, or a recovery code"
+              error={tfaError.code}
+            >
+              <Input
+                autoComplete="one-time-code"
+                maxLength={32}
+                value={tfaCode}
+                onChange={(e) => setTfaCode(e.target.value)}
+                aria-invalid={Boolean(tfaError.code)}
+                className="max-w-60 font-mono"
+              />
+            </Field>
+            <div className="flex gap-2">
+              <Button type="submit" variant="destructive" disabled={tfaBusy}>
+                {tfaBusy && <Loader2 className="animate-spin" />}
+                Turn off 2FA
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => openTfa({ kind: "idle" })}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : tfa.kind === "regenerate" ? (
+          <form onSubmit={regenerateCodes} noValidate className="max-w-md space-y-4">
+            <p className="text-sm text-muted-foreground">
+              New codes replace the old ones, which stop working at once.
+            </p>
+            <Field label="Password" error={tfaError.password}>
+              <Input
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={tfaPassword}
+                onChange={(e) => setTfaPassword(e.target.value)}
+                aria-invalid={Boolean(tfaError.password)}
+              />
+            </Field>
+            <div className="flex gap-2">
+              <Button type="submit" disabled={tfaBusy}>
+                {tfaBusy && <Loader2 className="animate-spin" />}
+                Create new codes
+              </Button>
+              <Button type="button" variant="ghost" onClick={() => openTfa({ kind: "idle" })}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
               <ShieldCheck className="size-4 text-success" />
               Your account asks for a code at every sign-in.
             </p>
-            <Button variant="outline" onClick={disableTwoFactor}>
-              <ShieldOff /> Turn off 2FA
-            </Button>
-          </div>
-        ) : showSetup ? (
-          <div className="flex flex-wrap items-start gap-6">
-            <div className="flex size-32 items-center justify-center rounded-xl border bg-white text-black">
-              <QrCode className="size-24" />
-            </div>
-            <div className="min-w-60 flex-1 space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Scan the code with your authenticator app, or enter this key by
-                hand:
-              </p>
-              <Mono copy>JBSWY3DPEHPK3PXP</Mono>
-              <Field label="6-digit code from the app">
-                <Input
-                  inputMode="numeric"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                  className="max-w-40 font-mono tracking-[0.3em]"
-                />
-              </Field>
-              <div className="flex gap-2">
-                <Button onClick={confirmSetup}>Verify and turn on</Button>
-                <Button variant="ghost" onClick={() => setShowSetup(false)}>
-                  Cancel
-                </Button>
-              </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => openTfa({ kind: "regenerate" })}>
+                <KeyRound /> New recovery codes
+              </Button>
+              <Button variant="outline" onClick={() => openTfa({ kind: "disable" })}>
+                <ShieldOff /> Turn off 2FA
+              </Button>
             </div>
           </div>
-        ) : (
-          <Button onClick={() => setShowSetup(true)}>
-            <ShieldCheck /> Set up 2FA
-          </Button>
         )}
       </SectionCard>
 

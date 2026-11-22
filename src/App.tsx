@@ -4,6 +4,7 @@ import { AdminLayout } from "@/components/layout/admin-layout"
 import { AuthLayout } from "@/pages/auth/auth-layout"
 import { LoginPage } from "@/pages/auth/login"
 import { TwoFactorPage } from "@/pages/auth/two-factor"
+import { SetupTwoFactorPage } from "@/pages/auth/setup-two-factor"
 import {
   ForgotPasswordPage,
   ResetPasswordPage,
@@ -69,6 +70,11 @@ export function App() {
       </Route>
 
       <Route element={<RequireAuth />}>
+        {/* Only reachable while staff 2FA is enforced and off for this account. */}
+        <Route element={<AuthLayout />}>
+          <Route path="/setup-2fa" element={<SetupTwoFactorPage />} />
+        </Route>
+
         <Route element={<AdminLayout />}>
           <Route index element={<DashboardPage />} />
 

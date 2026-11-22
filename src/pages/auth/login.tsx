@@ -2,46 +2,58 @@ import * as React from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { Eye, EyeOff, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Field, Input, Segmented } from "@/components/ui/kit"
+import { Field, Input } from "@/components/ui/kit"
 import { Notice } from "@/components/ui/page"
-import { useAuth, type StaffRole } from "@/auth/auth"
-import { wait } from "@/data/common"
+import { NOT_STAFF, useAuth } from "@/auth/auth"
+import { ApiError, errorMessage } from "@/lib/api/client"
 import { usePageTitle } from "@/lib/hooks"
+
+interface LoginState {
+  from?: string
+  sessionEnded?: boolean
+  notice?: string
+}
 
 export function LoginPage() {
   usePageTitle("Sign in")
-  const { beginSignIn } = useAuth()
+  const { signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from
+  const state = (location.state as LoginState | null) ?? {}
 
-  const [role, setRole] = React.useState<StaffRole>("admin")
-  const [email, setEmail] = React.useState("admin@goflexa.co")
-  const [password, setPassword] = React.useState("password")
+  const [identifier, setIdentifier] = React.useState("")
+  const [password, setPassword] = React.useState("")
   const [show, setShow] = React.useState(false)
   const [errors, setErrors] = React.useState<{
-    email?: string
+    identifier?: string
     password?: string
+    form?: string
   }>({})
   const [busy, setBusy] = React.useState(false)
-
-  const pickRole = (next: StaffRole) => {
-    setRole(next)
-    setEmail(next === "admin" ? "admin@goflexa.co" : "sade@goflexa.co")
-  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const found: typeof errors = {}
-    if (!/^\S+@\S+\.\S+$/.test(email))
-      found.email = "Enter a valid email address."
+    if (!identifier.trim()) found.identifier = "Enter your email or username."
     if (!password) found.password = "Enter your password."
     setErrors(found)
-    if (found.email || found.password) return
+    if (found.identifier || found.password) return
     setBusy(true)
-    await wait(700)
-    beginSignIn(email, role)
-    navigate("/login/two-factor", { state: { from } })
+    try {
+      const result = await signIn(identifier, password)
+      if (result === "two_factor") {
+        navigate("/login/two-factor", { state: { from: state.from } })
+      } else {
+        navigate(state.from ?? "/", { replace: true })
+      }
+    } catch (err) {
+      const message =
+        err instanceof ApiError && err.code === NOT_STAFF
+          ? "This account doesn't have admin access. Use the customer app instead."
+          : errorMessage(err)
+      setErrors({ form: message })
+      setBusy(false)
+    }
   }
 
   return (
@@ -51,33 +63,25 @@ export function LoginPage() {
         Use your staff account to continue.
       </p>
 
-      <Notice className="mt-6" title="Demo mode">
-        Any email and password work. Pick a role to see what each one can open.
-      </Notice>
+      {(state.sessionEnded || state.notice) && !errors.form && (
+        <Notice className="mt-6" title={state.notice ? undefined : "Your session ended"}>
+          {state.notice ?? "Sign in again to continue."}
+        </Notice>
+      )}
+      {errors.form && (
+        <Notice className="mt-6" tone="danger">
+          {errors.form}
+        </Notice>
+      )}
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-        <div className="space-y-1.5">
-          <span className="text-[13px] font-medium">Demo role</span>
-          <div>
-            <Segmented
-              label="Demo role"
-              value={role}
-              onChange={pickRole}
-              options={[
-                { value: "admin", label: "Admin" },
-                { value: "assistant", label: "Assistant" },
-              ]}
-            />
-          </div>
-        </div>
-
-        <Field label="Email" error={errors.email}>
+        <Field label="Email or username" error={errors.identifier}>
           <Input
-            type="email"
             autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={Boolean(errors.email)}
+            autoFocus
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            aria-invalid={Boolean(errors.identifier)}
           />
         </Field>
 
