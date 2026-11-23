@@ -38,12 +38,20 @@ const PHRASES: Record<string, string> = {
   "user.signed_out": "signed a user out everywhere",
   "support.ticket_assigned": "assigned a support ticket",
   "support.ticket_closed": "closed a support ticket",
+  "replacement.supplier_pending": "raised a warranty claim with the supplier",
+  "replacement.replace": "replaced a reported account",
+  "replacement.refund": "refunded a reported account",
+  "replacement.reject": "declined a warranty claim",
   "smm_panel.created": "added an SMM panel",
   "smm_panel.updated": "changed an SMM panel",
   "smm_panel.deleted": "removed an SMM panel",
   "smm_service.updated": "changed a boosting service",
   "esim_package.updated": "changed an eSIM package",
+  "smm_service.bulk_updated": "changed several boosting services",
+  "data_plan.bulk_updated": "switched several data plans",
+  "esim_package.bulk_updated": "changed several eSIM packages",
   "account_listing.updated": "changed an account listing",
+  "account_listing.bulk_updated": "showed or hid several account listings",
   "account_category.created": "added an account category",
   "account_category.updated": "changed an account category",
   "account_category.deleted": "removed an account category",
@@ -68,6 +76,9 @@ const TONES: Record<string, AuditTone> = {
   "smm_panel.deleted": "danger",
   "account_category.deleted": "danger",
   "price_override.deleted": "danger",
+  "replacement.refund": "warning",
+  "replacement.reject": "warning",
+  "replacement.replace": "success",
   "devapi.token_revoked": "danger",
 }
 
@@ -112,6 +123,12 @@ function link(entry: AuditEntry): string | undefined {
       return "/accounts/categories"
     case "account_supplier_category":
       return "/accounts/category-mappings"
+    case "replacement_request": {
+      const order = entry.changes?.order
+      return typeof order === "string"
+        ? `/orders/${order}`
+        : "/accounts/replacements?view=all"
+    }
     default:
       return undefined
   }

@@ -28,6 +28,7 @@ import { Avatar } from "@/components/ui/page"
 import { useAuth } from "@/auth/auth"
 import { isNavActive, NAV_GROUPS } from "@/components/layout/nav"
 import { NOTIFICATIONS } from "@/data/dashboard"
+import { useReplacementStats } from "@/lib/api/replacements"
 import { useTicketStats } from "@/lib/api/support"
 import { cn } from "@/lib/utils"
 
@@ -55,6 +56,20 @@ export function AdminLayout() {
 
   const isAdmin = user?.role === "admin"
   const supportStats = useTicketStats()
+  const replacementStats = useReplacementStats()
+  const badges: Record<
+    "support" | "replacements",
+    { count: number; label: string }
+  > = {
+    support: {
+      count: supportStats?.needs_reply ?? 0,
+      label: "tickets need a reply",
+    },
+    replacements: {
+      count: replacementStats?.waiting ?? 0,
+      label: "warranty claims are waiting",
+    },
+  }
 
   return (
     <div className="min-h-svh">
@@ -116,22 +131,21 @@ export function AdminLayout() {
                         <span className="min-w-0 flex-1 truncate">
                           {item.label}
                         </span>
-                        {item.badge === "support" &&
-                          (supportStats?.needs_reply ?? 0) > 0 && (
-                            <span
-                              className={cn(
-                                "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
-                                active
-                                  ? "bg-sidebar-primary-foreground/20"
-                                  : "bg-primary text-primary-foreground"
-                              )}
-                              aria-label={`${supportStats?.needs_reply} tickets need a reply`}
-                            >
-                              {supportStats!.needs_reply > 99
-                                ? "99+"
-                                : supportStats!.needs_reply}
-                            </span>
-                          )}
+                        {item.badge && badges[item.badge].count > 0 && (
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
+                              active
+                                ? "bg-sidebar-primary-foreground/20"
+                                : "bg-primary text-primary-foreground"
+                            )}
+                            aria-label={`${badges[item.badge].count} ${badges[item.badge].label}`}
+                          >
+                            {badges[item.badge].count > 99
+                              ? "99+"
+                              : badges[item.badge].count}
+                          </span>
+                        )}
                       </Link>
                     )
                   })}

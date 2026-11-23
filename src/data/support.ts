@@ -1,7 +1,7 @@
-import { ago, daysAgo, fakeUuid } from "@/data/common"
+import { ago, fakeUuid } from "@/data/common"
 import { ORDERS } from "@/data/orders"
 
-/* Support tickets, account replacements and the audit log. */
+/* Support tickets and the audit log. */
 
 /* --------------------------------- Tickets -------------------------------- */
 
@@ -241,114 +241,6 @@ export const ticketByUuid = (uuid: string) =>
 
 export const ticketsForUser = (userId: number) =>
   TICKETS.filter((t) => t.user_id === userId)
-
-/* ------------------------------ Replacements ------------------------------ */
-
-export type ReplacementStatus =
-  "open" | "supplier_pending" | "replaced" | "refunded" | "rejected"
-export const REPLACEMENT_STATUSES: ReplacementStatus[] = [
-  "open",
-  "supplier_pending",
-  "replaced",
-  "refunded",
-  "rejected",
-]
-
-export interface Replacement {
-  id: number
-  order_uuid: string
-  provider_id: number
-  supplier_order_ref: string
-  credential_position: number
-  credential_status: "delivered" | "reported" | "replaced" | "refunded"
-  user_id: number
-  reason: string
-  status: ReplacementStatus
-  admin_note: string | null
-  resolved_by: string | null
-  resolved_at: string | null
-  created_at: string
-}
-
-const logs = ORDERS.filter((o) => o.vertical === "logs")
-
-export const REPLACEMENTS: Replacement[] = [
-  {
-    id: 1,
-    order_uuid: logs[3].uuid,
-    provider_id: logs[3].provider_id,
-    supplier_order_ref: logs[3].provider_reference ?? "ACC-0",
-    credential_position: 1,
-    credential_status: "reported",
-    user_id: logs[3].user_id,
-    reason: "Facebook asks for a checkpoint on first login.",
-    status: "open",
-    admin_note: null,
-    resolved_by: null,
-    resolved_at: null,
-    created_at: ago(270),
-  },
-  {
-    id: 2,
-    order_uuid: logs[4].uuid,
-    provider_id: logs[4].provider_id,
-    supplier_order_ref: logs[4].provider_reference ?? "ACC-0",
-    credential_position: 1,
-    credential_status: "reported",
-    user_id: logs[4].user_id,
-    reason: "Password in the credentials is wrong.",
-    status: "supplier_pending",
-    admin_note: "Waiting on Supplier A to confirm the replacement stock.",
-    resolved_by: null,
-    resolved_at: null,
-    created_at: ago(1500),
-  },
-  {
-    id: 3,
-    order_uuid: logs[1].uuid,
-    provider_id: logs[1].provider_id,
-    supplier_order_ref: logs[1].provider_reference ?? "ACC-0",
-    credential_position: 1,
-    credential_status: "refunded",
-    user_id: logs[1].user_id,
-    reason: "Account was suspended within 3 hours.",
-    status: "refunded",
-    admin_note: "Supplier had no stock left. Refunded to wallet.",
-    resolved_by: "mubarak",
-    resolved_at: daysAgo(1),
-    created_at: daysAgo(2),
-  },
-  {
-    id: 4,
-    order_uuid: logs[3].uuid,
-    provider_id: logs[3].provider_id,
-    supplier_order_ref: logs[3].provider_reference ?? "ACC-0",
-    credential_position: 1,
-    credential_status: "replaced",
-    user_id: logs[3].user_id,
-    reason: "2FA code not accepted.",
-    status: "replaced",
-    admin_note: "Replacement account sent.",
-    resolved_by: "sade",
-    resolved_at: daysAgo(4),
-    created_at: daysAgo(5),
-  },
-  {
-    id: 5,
-    order_uuid: logs[0].uuid,
-    provider_id: logs[0].provider_id,
-    supplier_order_ref: logs[0].provider_reference ?? "ACC-0",
-    credential_position: 1,
-    credential_status: "delivered",
-    user_id: logs[0].user_id,
-    reason: "I changed my mind about this account.",
-    status: "rejected",
-    admin_note: "Not covered by the warranty.",
-    resolved_by: "sade",
-    resolved_at: daysAgo(6),
-    created_at: daysAgo(7),
-  },
-]
 
 /* -------------------------------- Audit log -------------------------------- */
 

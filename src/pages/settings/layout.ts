@@ -569,6 +569,15 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         ],
       },
       {
+        title: "Warranty claims",
+        fields: [
+          {
+            key: "accounts.assistants_can_refund_claims",
+            label: "Assistants can refund claims",
+          },
+        ],
+      },
+      {
         title: "Supplier A (AccsZone)",
         fields: [
           { key: "accounts.accszone_api_key", label: "API key" },

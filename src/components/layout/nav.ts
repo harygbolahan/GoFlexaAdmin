@@ -26,7 +26,7 @@ export interface NavItem {
   /** Needs the backend's `admin` role (assistants can't open it). */
   adminOnly?: boolean
   /** A live count shown next to the label. */
-  badge?: "support"
+  badge?: "support" | "replacements"
 }
 
 export interface NavGroup {
@@ -61,6 +61,7 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/accounts/replacements",
         label: "Replacements",
         icon: RefreshCcw,
+        badge: "replacements",
       },
     ],
   },
