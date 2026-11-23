@@ -6,6 +6,13 @@ import { api } from "./client"
  * reads are typed.
  */
 export interface PublicConfig {
+  auth?: {
+    phone_requirement?: "required" | "optional" | "hidden"
+    allow_username_change?: boolean
+  }
+  telegram?: {
+    bot_username?: string | null
+  }
   support?: {
     categories?: { key: string; label: string }[]
     max_attachments?: number

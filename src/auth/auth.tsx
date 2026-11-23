@@ -32,6 +32,11 @@ export interface StaffUser {
   email: string
   role: StaffRole
   twoFactorEnabled: boolean
+  fullName: string | null
+  phone: string | null
+  canChangeUsername: boolean
+  lastLoginAt: string | null
+  createdAt: string | null
 }
 
 type Status = "loading" | "signed_out" | "signed_in" | "offline"
@@ -78,6 +83,11 @@ function toStaff(u: ApiUser): StaffUser | null {
     email: u.email,
     role,
     twoFactorEnabled: u.two_factor_enabled,
+    fullName: u.full_name,
+    phone: u.phone,
+    canChangeUsername: u.can_change_username,
+    lastLoginAt: u.last_login_at,
+    createdAt: u.created_at,
   }
 }
 

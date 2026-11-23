@@ -10,7 +10,6 @@ import {
 } from "lucide-react"
 import { Card, CardHeader } from "@/components/ui/kit"
 import { Button } from "@/components/ui/button"
-import { userById } from "@/data/users"
 import { useCopy } from "@/lib/hooks"
 import { initials } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -287,39 +286,5 @@ export function Avatar({
     >
       {initials(name)}
     </span>
-  )
-}
-
-/** A customer shown as avatar + name + email, linking to their detail page. */
-export function UserCell({ id }: { id: number }) {
-  const user = userById(id)
-  if (!user) return <span className="text-muted-foreground">User #{id}</span>
-  return (
-    <Link
-      to={`/users/${user.id}`}
-      className="group flex items-center gap-3 outline-none"
-    >
-      <Avatar name={user.full_name} />
-      <div className="min-w-0">
-        <p className="truncate font-medium group-hover:text-primary group-focus-visible:underline">
-          {user.full_name}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-      </div>
-    </Link>
-  )
-}
-
-/** Inline link to a customer by id. */
-export function UserLink({ id }: { id: number }) {
-  const user = userById(id)
-  if (!user) return <>User #{id}</>
-  return (
-    <Link
-      to={`/users/${user.id}`}
-      className="font-medium text-primary hover:underline"
-    >
-      {user.full_name}
-    </Link>
   )
 }

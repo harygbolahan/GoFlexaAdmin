@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom"
 import {
   Bell,
+  Loader2,
   LogOut,
   Menu as MenuIcon,
   Moon,
@@ -27,7 +28,16 @@ import { Badge } from "@/components/ui/kit"
 import { Avatar } from "@/components/ui/page"
 import { useAuth } from "@/auth/auth"
 import { isNavActive, NAV_GROUPS } from "@/components/layout/nav"
-import { NOTIFICATIONS } from "@/data/dashboard"
+import { errorMessage } from "@/lib/api/client"
+import {
+  announceNotificationsChange,
+  markNotificationsRead,
+  notificationLink,
+  notificationTone,
+  useNotificationFeed,
+  type StaffNotification,
+} from "@/lib/api/notifications"
+import { timeAgo } from "@/lib/format"
 import { useReplacementStats } from "@/lib/api/replacements"
 import { useTicketStats } from "@/lib/api/support"
 import { cn } from "@/lib/utils"
@@ -276,8 +286,24 @@ const TONE_DOT = {
 
 function NotificationsMenu() {
   const toast = useToast()
-  const [items, setItems] = React.useState(NOTIFICATIONS)
-  const unread = items.filter((n) => n.unread).length
+  const { items, unread } = useNotificationFeed(5)
+
+  const markAllRead = async () => {
+    try {
+      await markNotificationsRead()
+      announceNotificationsChange()
+      toast.success("All caught up", "Every notification is marked as read.")
+    } catch (err) {
+      toast.error("Couldn't mark them read", errorMessage(err))
+    }
+  }
+
+  const open = (n: StaffNotification) => {
+    if (n.read_at) return
+    markNotificationsRead([n.id])
+      .then(announceNotificationsChange)
+      .catch(() => {})
+  }
 
   return (
     <Popover
@@ -291,8 +317,8 @@ function NotificationsMenu() {
         <>
           <Bell />
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">
-              {unread}
+            <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+              {unread > 99 ? "99+" : unread}
             </span>
           )}
         </>
@@ -303,47 +329,52 @@ function NotificationsMenu() {
         <button
           type="button"
           disabled={unread === 0}
-          onClick={() => {
-            setItems((l) => l.map((n) => ({ ...n, unread: false })))
-            toast.success(
-              "All caught up",
-              "Every notification is marked as read."
-            )
-          }}
+          onClick={markAllRead}
           className="text-xs font-medium text-primary hover:underline disabled:pointer-events-none disabled:opacity-40"
         >
           Mark all read
         </button>
       </div>
-      <ul className="max-h-80 scrollbar-thin divide-y overflow-y-auto">
-        {items.slice(0, 4).map((n) => (
-          <li key={n.id}>
-            <Link
-              to={n.to ?? "/notifications"}
-              className={cn(
-                "flex gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
-                n.unread && "bg-primary/5"
-              )}
-            >
-              <span
+      {items === null ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="size-5 animate-spin text-muted-foreground" />
+        </div>
+      ) : items.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">
+          No notifications yet.
+        </p>
+      ) : (
+        <ul className="max-h-80 scrollbar-thin divide-y overflow-y-auto">
+          {items.map((n) => (
+            <li key={n.id}>
+              <Link
+                to={notificationLink(n) ?? "/notifications"}
+                onClick={() => open(n)}
                 className={cn(
-                  "mt-1.5 size-2 shrink-0 rounded-full",
-                  TONE_DOT[n.tone]
+                  "flex gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
+                  !n.read_at && "bg-primary/5"
                 )}
-              />
-              <div className="min-w-0">
-                <p className="text-[13px] leading-5 font-semibold">{n.title}</p>
-                <p className="line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">
-                  {n.body}
-                </p>
-                <p className="mt-1 text-[11px] text-muted-foreground/80">
-                  {n.time}
-                </p>
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
+              >
+                <span
+                  className={cn(
+                    "mt-1.5 size-2 shrink-0 rounded-full",
+                    TONE_DOT[notificationTone(n)]
+                  )}
+                />
+                <div className="min-w-0">
+                  <p className="text-[13px] leading-5 font-semibold">{n.title}</p>
+                  <p className="line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">
+                    {n.body}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground/80">
+                    {timeAgo(n.created_at)}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
       <Link
         to="/notifications"
         className="block border-t px-4 py-2.5 text-center text-[13px] font-medium text-primary hover:bg-muted/50"

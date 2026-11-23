@@ -152,6 +152,42 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Wallet funding",
             confirmOff: "Customers can no longer fund their wallets.",
           },
+          {
+            key: "features.proxy",
+            label: "Proxies",
+            confirmOff: "Proxies disappear from the user app's menu and Home page.",
+          },
+          {
+            key: "features.giftcards",
+            label: "Gift cards",
+            confirmOff: "Gift cards disappear from the user app's menu and Home page.",
+          },
+        ],
+      },
+      {
+        title: "Coming soon",
+        description:
+          "While on, the service is listed with a \"Soon\" badge and opens a coming-soon page instead of the shop. Turning it off launches the service.",
+        fields: [
+          {
+            key: "features.esim_coming_soon",
+            label: "eSIM coming soon",
+            hint: "While on, eSIM purchases are refused, including through the API.",
+            confirmOff:
+              "eSIM goes live: customers can buy eSIMs straight away. Make sure the TextPlug key is set and the packages you want are visible.",
+          },
+          {
+            key: "features.proxy_coming_soon",
+            label: "Proxies coming soon",
+            confirmOff:
+              "There's no proxy shop yet, so customers will see \"not available yet\" instead of the coming-soon page.",
+          },
+          {
+            key: "features.giftcards_coming_soon",
+            label: "Gift cards coming soon",
+            confirmOff:
+              "There's no gift card shop yet, so customers will see \"not available yet\" instead of the coming-soon page.",
+          },
         ],
       },
     ],
@@ -757,6 +793,11 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Require 2FA for staff",
             confirmOff:
               "Admins and assistants can use the console without two-factor, so a stolen password is enough to get in.",
+          },
+          {
+            key: "auth.staff_alerts_to",
+            label: "Staff alerts go to",
+            hint: "\"staff\" = every admin and assistant, \"admins\" = admins only. Supplier balance alerts always go to admins only.",
           },
           { key: "auth.notify_new_login", label: "New login alert" },
         ],

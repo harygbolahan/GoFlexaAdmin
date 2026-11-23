@@ -12,6 +12,8 @@ export interface ApiUser {
   status: string
   roles: { is_admin: boolean; is_assistant: boolean }
   two_factor_enabled: boolean
+  /** False once the one allowed username change is used. */
+  can_change_username: boolean
   last_login_at: string | null
   created_at: string | null
 }
@@ -60,6 +62,10 @@ export const authApi = {
     }),
 
   me: (token?: string) => api<ApiUser>("/auth/me", token ? { token } : {}),
+
+  /** Name, phone and (once, when allowed) username. Email can't be changed here. */
+  updateProfile: (changes: { full_name?: string; phone?: string | null; username?: string }) =>
+    api<ApiUser>("/auth/me", { method: "PATCH", body: changes }),
 
   /** `all` signs out every device. Pass `token` to revoke one that isn't stored. */
   logout: (opts: { all?: boolean; token?: string } = {}) =>
