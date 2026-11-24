@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useNavigate } from "react-router-dom"
 import {
   ArrowDown,
   ArrowUp,
@@ -9,7 +10,7 @@ import {
   Search,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, Checkbox, Input } from "@/components/ui/kit"
+import { Card, Checkbox, Input, Select } from "@/components/ui/kit"
 import { EmptyState } from "@/components/ui/page"
 import { cn } from "@/lib/utils"
 
@@ -56,7 +57,46 @@ interface DataTableProps<T> {
    * `bar` is shown above the table while anything is selected.
    */
   selection?: RowSelection
+  /**
+   * Clicking anywhere on a row (outside its links, buttons and boxes) opens
+   * this page; Ctrl/⌘-click or middle-click opens it in a new tab.
+   */
+  rowHref?: (row: T) => string
 }
+
+/** Rows-per-page choices in every table footer. */
+export const PER_PAGE_OPTIONS = [25, 50, 100] as const
+
+const PER_PAGE_KEY = "goflexa.admin.perPage"
+
+function storedPerPage(fallback: number): number {
+  try {
+    const n = Number(localStorage.getItem(PER_PAGE_KEY))
+    return (PER_PAGE_OPTIONS as readonly number[]).includes(n) ? n : fallback
+  } catch {
+    return fallback
+  }
+}
+
+/**
+ * The admin's rows-per-page choice, shared by every table and kept between
+ * visits. Server-paged lists send it as per_page.
+ */
+export function usePerPage(fallback = 25): [number, (n: number) => void] {
+  const [perPage, setPerPage] = React.useState(() => storedPerPage(fallback))
+  const update = React.useCallback((n: number) => {
+    setPerPage(n)
+    try {
+      localStorage.setItem(PER_PAGE_KEY, String(n))
+    } catch {
+      /* storage unavailable: the choice lasts until reload */
+    }
+  }, [])
+  return [perPage, update]
+}
+
+const INTERACTIVE =
+  "a, button, input, select, textarea, label, [role=checkbox], [role=switch], [role=menuitem], [data-no-row-click]"
 
 export interface RowSelection {
   selected: ReadonlySet<string | number>
@@ -71,6 +111,8 @@ export interface ServerPaging {
   total: number
   perPage: number
   onPageChange: (page: number) => void
+  /** Shows the rows-per-page picker; the page should reload with per_page. */
+  onPerPageChange?: (perPage: number) => void
   sort?: string | null
   onSortChange?: (sort: string | null) => void
   loading?: boolean
@@ -80,7 +122,7 @@ export function DataTable<T>({
   rows,
   columns,
   getKey,
-  pageSize = 10,
+  pageSize = 25,
   initialSort,
   toolbar,
   actions,
@@ -90,9 +132,25 @@ export function DataTable<T>({
   server,
   mobileCard,
   selection,
+  rowHref,
 }: DataTableProps<T>) {
+  const navigate = useNavigate()
   const [sort, setSort] = React.useState(initialSort ?? null)
   const [page, setPage] = React.useState(1)
+  const [clientPerPage, setClientPerPage] = usePerPage(pageSize)
+  const rowsPerPage = server ? pageSize : clientPerPage
+
+  const openRow = (row: T, e: React.MouseEvent<HTMLTableRowElement>) => {
+    if (!rowHref) return
+    if ((e.target as HTMLElement).closest(INTERACTIVE)) return
+    if (window.getSelection()?.toString()) return
+    const href = rowHref(row)
+    if (e.ctrlKey || e.metaKey || e.button === 1) {
+      window.open(href, "_blank", "noopener")
+      return
+    }
+    navigate(href)
+  }
 
   const sorted = React.useMemo(() => {
     if (!sort) return rows
@@ -109,13 +167,13 @@ export function DataTable<T>({
 
   const pages = server
     ? Math.max(1, server.lastPage)
-    : Math.max(1, Math.ceil(sorted.length / pageSize))
+    : Math.max(1, Math.ceil(sorted.length / rowsPerPage))
   const safePage = server ? server.page : Math.min(page, pages)
   const pageRows = server
     ? rows
-    : sorted.slice((safePage - 1) * pageSize, safePage * pageSize)
+    : sorted.slice((safePage - 1) * rowsPerPage, safePage * rowsPerPage)
   const total = server ? server.total : sorted.length
-  const perPage = server ? server.perPage : pageSize
+  const perPage = server ? server.perPage : rowsPerPage
   const goTo = (p: number) => (server ? server.onPageChange(p) : setPage(p))
 
   const pageKeys = pageRows.map(getKey)
@@ -282,8 +340,13 @@ export function DataTable<T>({
             {pageRows.map((row) => (
               <tr
                 key={getKey(row)}
+                onClick={rowHref ? (e) => openRow(row, e) : undefined}
+                onAuxClick={
+                  rowHref ? (e) => e.button === 1 && openRow(row, e) : undefined
+                }
                 className={cn(
                   "transition-colors hover:bg-muted/40",
+                  rowHref && "cursor-pointer",
                   selection?.selected.has(getKey(row)) && "bg-primary/5"
                 )}
               >
@@ -326,13 +389,39 @@ export function DataTable<T>({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
-        <span>
-          {server?.loading && total === 0
-            ? "Loading…"
-            : total === 0
-              ? "0 results"
-              : `${(safePage - 1) * perPage + 1}-${Math.min((safePage - 1) * perPage + pageRows.length, total)} of ${total}`}
-        </span>
+        <div className="flex items-center gap-3">
+          <span>
+            {server?.loading && total === 0
+              ? "Loading…"
+              : total === 0
+                ? "0 results"
+                : `${(safePage - 1) * perPage + 1}-${Math.min((safePage - 1) * perPage + pageRows.length, total)} of ${total}`}
+          </span>
+          {(server ? server.onPerPageChange : total > PER_PAGE_OPTIONS[0]) && (
+            <label className="flex items-center gap-2 text-xs">
+              <span className="hidden sm:inline">Rows</span>
+              <Select
+                aria-label="Rows per page"
+                value={String(perPage)}
+                onChange={(e) => {
+                  const n = Number(e.target.value)
+                  if (server) server.onPerPageChange?.(n)
+                  else {
+                    setClientPerPage(n)
+                    setPage(1)
+                  }
+                }}
+                className="h-8 w-20 pr-7 pl-2.5 text-xs"
+              >
+                {PER_PAGE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          )}
+        </div>
         {pages > 1 && (
           <div className="flex items-center gap-1.5">
             <Button

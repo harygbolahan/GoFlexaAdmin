@@ -152,7 +152,9 @@ function NumberCard({ d }: { d: NumberDetails }) {
                     </span>
                   )}
                   <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {m.source && <Badge tone="neutral">{humanize(m.source)}</Badge>}
+                    {m.source && (
+                      <Badge tone="neutral">{humanize(m.source)}</Badge>
+                    )}
                     {dateTime(m.received_at)}
                   </span>
                 </div>
@@ -225,12 +227,10 @@ function BoostCard({ d }: { d: BoostDetails }) {
           ["Start count", d.start_count === null ? "—" : num(d.start_count)],
           ["Remains", d.remains === null ? "—" : num(d.remains)],
           ["Panel status", text(d.panel_status)],
-          ...extra.map(
-            ([k, v]): Row => [
-              humanize(k),
-              typeof v === "object" ? JSON.stringify(v) : text(v),
-            ]
-          ),
+          ...extra.map(([k, v]): Row => [
+            humanize(k),
+            typeof v === "object" ? JSON.stringify(v) : text(v),
+          ]),
           [
             "Refill",
             !d.refill.supported
@@ -286,7 +286,9 @@ function DataCard({ d }: { d: DataDetails }) {
           ["Size", d.size_mb ? dataSize(d.size_mb) : "—"],
           [
             "Validity",
-            d.validity_days ? `${d.validity_days} day${d.validity_days === 1 ? "" : "s"}` : "—",
+            d.validity_days
+              ? `${d.validity_days} day${d.validity_days === 1 ? "" : "s"}`
+              : "—",
           ],
           ["Supplier plan ID", code(d.provider_plan_id)],
           ["Supplier network ID", code(d.provider_network_id)],
@@ -310,7 +312,10 @@ function DataCard({ d }: { d: DataDetails }) {
 
 function EsimCard({ d }: { d: EsimDetails }) {
   return (
-    <SectionCard title="eSIM details" description="The package and its profile state.">
+    <SectionCard
+      title="eSIM details"
+      description="The package and its profile state."
+    >
       <DetailList
         items={present([
           ["Package", text(d.package)],
@@ -319,7 +324,9 @@ function EsimCard({ d }: { d: EsimDetails }) {
           ["Data", d.data_mb ? dataSize(d.data_mb) : "—"],
           [
             "Validity",
-            d.validity_days ? `${d.validity_days} day${d.validity_days === 1 ? "" : "s"}` : "—",
+            d.validity_days
+              ? `${d.validity_days} day${d.validity_days === 1 ? "" : "s"}`
+              : "—",
           ],
           [
             "Profile",
@@ -392,11 +399,20 @@ function EsimProfileCard({
       action={
         isAdmin && d.profile_ready ? (
           profile ? (
-            <Button variant="outline" size="sm" onClick={() => setProfile(null)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setProfile(null)}
+            >
               <EyeOff /> Hide
             </Button>
           ) : (
-            <Button variant="outline" size="sm" onClick={reveal} disabled={busy}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={reveal}
+              disabled={busy}
+            >
               {busy ? <Loader2 className="animate-spin" /> : <Eye />} Reveal
             </Button>
           )
@@ -404,7 +420,9 @@ function EsimProfileCard({
       }
     >
       {!d.profile_ready ? (
-        <Placeholder icon={QrCode}>The supplier hasn't sent a profile yet.</Placeholder>
+        <Placeholder icon={QrCode}>
+          The supplier hasn't sent a profile yet.
+        </Placeholder>
       ) : profile ? (
         <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
           <div className="mx-auto shrink-0 rounded-xl border bg-white p-3 sm:mx-0">
@@ -457,7 +475,9 @@ function AccountCard({
 }) {
   const guard = useRevealGuard()
   const toast = useToast()
-  const [revealed, setRevealed] = React.useState<RevealedCredential[] | null>(null)
+  const [revealed, setRevealed] = React.useState<RevealedCredential[] | null>(
+    null
+  )
   const [busy, setBusy] = React.useState(false)
   const byId = new Map((revealed ?? []).map((c) => [c.id, c]))
 
@@ -475,7 +495,10 @@ function AccountCard({
 
   return (
     <>
-      <SectionCard title="Account details" description="The listing bought and its warranty.">
+      <SectionCard
+        title="Account details"
+        description="The listing bought and its warranty."
+      >
         <DetailList
           items={present([
             ["Listing", text(d.listing)],
@@ -489,7 +512,9 @@ function AccountCard({
             ["Supplier order ref", code(d.supplier_order_ref, true)],
             [
               "Fields",
-              d.field_keys?.length ? d.field_keys.map(humanize).join(", ") : "—",
+              d.field_keys?.length
+                ? d.field_keys.map(humanize).join(", ")
+                : "—",
             ],
           ])}
         />
@@ -505,11 +530,20 @@ function AccountCard({
         action={
           isAdmin && d.credentials.length > 0 ? (
             revealed ? (
-              <Button variant="outline" size="sm" onClick={() => setRevealed(null)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setRevealed(null)}
+              >
                 <EyeOff /> Hide
               </Button>
             ) : (
-              <Button variant="outline" size="sm" onClick={reveal} disabled={busy}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={reveal}
+                disabled={busy}
+              >
                 {busy ? <Loader2 className="animate-spin" /> : <Eye />} Reveal
               </Button>
             )
@@ -618,14 +652,22 @@ export function useCompletionFields(order: AdminOrderDetail): CompletionFields {
             .map((l) => l.trim())
             .filter(Boolean)
           if (lines.length === 0 && delivered === 0)
-            return { error: "Paste the accounts that were delivered, one per line." }
+            return {
+              error: "Paste the accounts that were delivered, one per line.",
+            }
           if (lines.length > left)
-            return { error: `Only ${left} more account${left === 1 ? "" : "s"} can be added to this order.` }
+            return {
+              error: `Only ${left} more account${left === 1 ? "" : "s"} can be added to this order.`,
+            }
           return lines.length ? { payload: { accounts: lines } } : {}
         },
         node: (
           <Field
-            label={delivered === 0 ? "Delivered accounts" : "Extra accounts (optional)"}
+            label={
+              delivered === 0
+                ? "Delivered accounts"
+                : "Extra accounts (optional)"
+            }
             hint={`One account per line, as the supplier gave it. ${num(delivered)} of ${num(order.quantity)} delivered so far.`}
           >
             <Textarea
@@ -645,12 +687,23 @@ export function useCompletionFields(order: AdminOrderDetail): CompletionFields {
         build: () => {
           if (esimMode === "lpa") {
             const v = lpa.trim()
-            if (!v) return ready ? {} : { error: "Enter the LPA string from the supplier." }
-            if (!/^LPA:1\$/i.test(v)) return { error: "An LPA string starts with LPA:1$." }
-            return { payload: { lpa: v, ...(iccid.trim() ? { iccid: iccid.trim() } : {}) } }
+            if (!v)
+              return ready
+                ? {}
+                : { error: "Enter the LPA string from the supplier." }
+            if (!/^LPA:1\$/i.test(v))
+              return { error: "An LPA string starts with LPA:1$." }
+            return {
+              payload: {
+                lpa: v,
+                ...(iccid.trim() ? { iccid: iccid.trim() } : {}),
+              },
+            }
           }
           if (!smdp.trim() && !activation.trim())
-            return ready ? {} : { error: "Enter the SM-DP+ address and activation code." }
+            return ready
+              ? {}
+              : { error: "Enter the SM-DP+ address and activation code." }
           if (!smdp.trim()) return { error: "Enter the SM-DP+ address." }
           return {
             payload: {
@@ -689,7 +742,11 @@ export function useCompletionFields(order: AdminOrderDetail): CompletionFields {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="SM-DP+ address">
-                  <Input value={smdp} onChange={(e) => setSmdp(e.target.value)} spellCheck={false} />
+                  <Input
+                    value={smdp}
+                    onChange={(e) => setSmdp(e.target.value)}
+                    spellCheck={false}
+                  />
                 </Field>
                 <Field label="Activation code">
                   <Input
@@ -701,7 +758,11 @@ export function useCompletionFields(order: AdminOrderDetail): CompletionFields {
               </div>
             )}
             <Field label="ICCID (optional)">
-              <Input value={iccid} onChange={(e) => setIccid(e.target.value)} inputMode="numeric" />
+              <Input
+                value={iccid}
+                onChange={(e) => setIccid(e.target.value)}
+                inputMode="numeric"
+              />
             </Field>
           </div>
         ),
@@ -717,7 +778,10 @@ export function useCompletionFields(order: AdminOrderDetail): CompletionFields {
         },
         node: (
           <div className={cn("grid gap-3")}>
-            <Field label="Code received (optional)" hint="Shown to the customer as the SMS code.">
+            <Field
+              label="Code received (optional)"
+              hint="Shown to the customer as the SMS code."
+            >
               <Input
                 value={smsCode}
                 onChange={(e) => setSmsCode(e.target.value)}
@@ -726,7 +790,11 @@ export function useCompletionFields(order: AdminOrderDetail): CompletionFields {
               />
             </Field>
             <Field label="Message text (optional)">
-              <Input value={smsText} onChange={(e) => setSmsText(e.target.value)} maxLength={500} />
+              <Input
+                value={smsText}
+                onChange={(e) => setSmsText(e.target.value)}
+                maxLength={500}
+              />
             </Field>
           </div>
         ),

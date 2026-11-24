@@ -1,5 +1,10 @@
 import {
+  ArrowLeftRight,
   Banknote,
+  GraduationCap,
+  Hash,
+  Megaphone,
+  TrendingUp,
   KeyRound,
   LayoutDashboard,
   LifeBuoy,
@@ -37,12 +42,21 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     title: "Overview",
-    items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { to: "/", label: "Dashboard", icon: LayoutDashboard },
+      {
+        to: "/reports/profit",
+        label: "Profit analysis",
+        icon: TrendingUp,
+        adminOnly: true,
+      },
+    ],
   },
   {
     title: "Sales",
     items: [
       { to: "/orders", label: "Orders", icon: ShoppingCart },
+      { to: "/ledger", label: "Transactions", icon: ArrowLeftRight },
       { to: "/deposits", label: "Deposits", icon: Banknote },
       { to: "/wallets", label: "Wallets", icon: Wallet },
     ],
@@ -63,12 +77,19 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: RefreshCcw,
         badge: "replacements",
       },
+      {
+        to: "/announcements",
+        label: "Announcements",
+        icon: Megaphone,
+        adminOnly: true,
+      },
     ],
   },
   {
     title: "Catalogue",
     items: [
       { to: "/providers", label: "Suppliers", icon: Plug, adminOnly: true },
+      { to: "/numbers", label: "Numbers", icon: Hash, adminOnly: true },
       {
         to: "/boosting/panels",
         label: "Boosting",
@@ -78,7 +99,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: "/data/plans",
-        label: "Data",
+        label: "Data & airtime",
         icon: Wifi,
         match: ["/data"],
         adminOnly: true,
@@ -123,6 +144,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Settings",
         icon: Settings,
         match: ["/settings"],
+        adminOnly: true,
+      },
+      {
+        to: "/tutorials",
+        label: "Tutorials",
+        icon: GraduationCap,
         adminOnly: true,
       },
       {

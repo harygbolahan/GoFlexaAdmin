@@ -25,7 +25,12 @@ import {
   Select,
   Switch,
 } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import { Modal, useConfirm } from "@/components/ui/modal"
 import {
   DetailList,
@@ -87,7 +92,6 @@ const SUBNAV = [
 ]
 
 const POLL_MS = 5000
-const PER_PAGE = 50
 
 /* ------------------------------ Sync status ------------------------------ */
 
@@ -1053,6 +1057,7 @@ const STATE_FILTERS: Record<
 
 export function ServicesPage() {
   usePageTitle("Boosting services")
+  const [perPage, setPerPage] = usePerPage()
   const toast = useToast()
   const navigate = useNavigate()
   const rules = usePricingRules()
@@ -1143,7 +1148,7 @@ export function ServicesPage() {
         q: q || undefined,
         ...(state ? STATE_FILTERS[state] : {}),
         page,
-        per_page: PER_PAGE,
+        per_page: perPage,
       },
       ctrl.signal
     )
@@ -1155,7 +1160,7 @@ export function ServicesPage() {
       .catch((err) => !ctrl.signal.aborted && setError(err))
       .finally(() => !ctrl.signal.aborted && setLoadedKey(key))
     return () => ctrl.abort()
-  }, [panel, category, state, page, q, version])
+  }, [panel, category, state, page, q, version, perPage])
 
   const panelById = (id: number) => panels.find((p) => p.id === id)
 
@@ -1358,9 +1363,13 @@ export function ServicesPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p)),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1")
+          },
         }}
         selection={{
           selected,

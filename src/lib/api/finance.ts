@@ -10,12 +10,7 @@ import type { WalletInfo } from "./users"
  */
 
 export type DepositStatus =
-  | "pending"
-  | "paid"
-  | "underpaid"
-  | "failed"
-  | "expired"
-  | "needs_review"
+  "pending" | "paid" | "underpaid" | "failed" | "expired" | "needs_review"
 
 export type Gateway = "cryptomus" | "bachs"
 
@@ -28,9 +23,21 @@ export const DEPOSIT_STATUSES: DepositStatus[] = [
   "expired",
 ]
 
-export const DEPOSIT_STATUS_GROUPS: { key: string; label: string; statuses: DepositStatus[] }[] = [
-  { key: "attention", label: "Needs attention", statuses: ["pending", "needs_review", "underpaid"] },
-  { key: "closed", label: "Failed or expired", statuses: ["failed", "expired"] },
+export const DEPOSIT_STATUS_GROUPS: {
+  key: string
+  label: string
+  statuses: DepositStatus[]
+}[] = [
+  {
+    key: "attention",
+    label: "Needs attention",
+    statuses: ["pending", "needs_review", "underpaid"],
+  },
+  {
+    key: "closed",
+    label: "Failed or expired",
+    statuses: ["failed", "expired"],
+  },
 ]
 
 export const GATEWAYS: { key: Gateway; label: string; note: string }[] = [
@@ -38,7 +45,8 @@ export const GATEWAYS: { key: Gateway; label: string; note: string }[] = [
   { key: "bachs", label: "Bachs", note: "Local" },
 ]
 
-export const gatewayLabel = (g: string) => GATEWAYS.find((x) => x.key === g)?.label ?? g
+export const gatewayLabel = (g: string) =>
+  GATEWAYS.find((x) => x.key === g)?.label ?? g
 
 export type DepositSort = "newest" | "oldest" | "amount_high" | "amount_low"
 
@@ -164,7 +172,10 @@ export interface WebhookFilters {
 
 /* --------------------------------- Deposits ------------------------------- */
 
-export const listDeposits = (filters: DepositFilters, signal?: AbortSignal): Promise<Page<AdminDeposit>> =>
+export const listDeposits = (
+  filters: DepositFilters,
+  signal?: AbortSignal
+): Promise<Page<AdminDeposit>> =>
   apiPage<AdminDeposit>("/admin/deposits", { query: { ...filters }, signal })
 
 export const getDeposit = (id: number, signal?: AbortSignal) =>
@@ -179,7 +190,10 @@ export const getDepositStats = (signal?: AbortSignal) =>
 
 /* --------------------------------- Wallets -------------------------------- */
 
-export const listWallets = (filters: WalletFilters, signal?: AbortSignal): Promise<Page<AdminWallet>> =>
+export const listWallets = (
+  filters: WalletFilters,
+  signal?: AbortSignal
+): Promise<Page<AdminWallet>> =>
   apiPage<AdminWallet>("/admin/wallets", { query: { ...filters }, signal })
 
 export const getWalletStats = (signal?: AbortSignal) =>
@@ -191,28 +205,41 @@ export const reconcileWallets = () =>
 
 /* --------------------------------- Webhooks ------------------------------- */
 
-export const listWebhooks = (filters: WebhookFilters, signal?: AbortSignal): Promise<Page<PaymentEvent>> =>
-  apiPage<PaymentEvent>("/admin/payment-events", { query: { ...filters }, signal })
+export const listWebhooks = (
+  filters: WebhookFilters,
+  signal?: AbortSignal
+): Promise<Page<PaymentEvent>> =>
+  apiPage<PaymentEvent>("/admin/payment-events", {
+    query: { ...filters },
+    signal,
+  })
 
 /* --------------------------------- Helpers -------------------------------- */
 
 /** The tail of the uuid, as on orders. */
-export const depositNumber = (uuid: string) => uuid.replace(/-/g, "").slice(-8).toUpperCase()
+export const depositNumber = (uuid: string) =>
+  uuid.replace(/-/g, "").slice(-8).toUpperCase()
 
 /** Why a deposit is held, from meta.hold_reason. */
 export const HOLD_REASONS: Record<string, string> = {
   underpaid_held:
-    "Less than requested arrived and this gateway's \"credit underpaid\" setting is off, so nothing was credited.",
-  amount_unknown: "The gateway didn't report how much arrived, so nothing was credited.",
+    'Less than requested arrived and this gateway\'s "credit underpaid" setting is off, so nothing was credited.',
+  amount_unknown:
+    "The gateway didn't report how much arrived, so nothing was credited.",
   fx_rate_missing:
     "There is no FX rate for the currency that arrived. Add the rate, then re-verify to credit it.",
-  fee_exceeds_amount: "The deposit fee would take the whole amount, so nothing was credited.",
+  fee_exceeds_amount:
+    "The deposit fee would take the whole amount, so nothing was credited.",
 }
 
 /** What the backend allows, so the button can explain itself. */
-export function reverifyBlockedBy(d: Pick<AdminDeposit, "ledger_entry_id" | "gateway_reference">, isAdmin: boolean) {
+export function reverifyBlockedBy(
+  d: Pick<AdminDeposit, "ledger_entry_id" | "gateway_reference">,
+  isAdmin: boolean
+) {
   if (!isAdmin) return "Only admins can re-verify deposits."
   if (d.ledger_entry_id !== null) return "Already credited to the wallet."
-  if (!d.gateway_reference) return "The gateway never created a payment for this deposit."
+  if (!d.gateway_reference)
+    return "The gateway never created a payment for this deposit."
   return null
 }

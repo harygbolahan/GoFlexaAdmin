@@ -14,7 +14,12 @@ import { useAuth } from "@/auth/auth"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Select } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import { Modal } from "@/components/ui/modal"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { StatCards, type StatCardItem } from "@/components/ui/stat-cards"
@@ -33,8 +38,6 @@ import {
 import { dateTime, money, num, usd4 } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
-
-const PER_PAGE = 25
 
 const SORTS: { value: WalletSort; label: string }[] = [
   { value: "balance", label: "Highest balance" },
@@ -63,9 +66,11 @@ function WalletStatCards() {
 
   if (!isAdmin || failed) return null
 
-  const flow = (type: string) => Number(stats?.last_30_days[type]?.total.amount ?? 0)
+  const flow = (type: string) =>
+    Number(stats?.last_30_days[type]?.total.amount ?? 0)
   const moneyIn = flow("deposit") + flow("bonus") + flow("referral")
-  const spent = -(flow("purchase") + flow("upgrade") + flow("fee")) - flow("refund")
+  const spent =
+    -(flow("purchase") + flow("upgrade") + flow("fee")) - flow("refund")
 
   const items: StatCardItem[] | null = stats && [
     {
@@ -100,6 +105,7 @@ function WalletStatCards() {
 
 export function WalletsPage() {
   usePageTitle("Wallets")
+  const [perPage, setPerPage] = usePerPage()
   const { isAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
 
@@ -141,7 +147,7 @@ export function WalletsPage() {
     funded: funded ? 1 : undefined,
     sort: sort === "balance" ? undefined : sort,
     page,
-    per_page: PER_PAGE,
+    per_page: perPage,
   }
   const requestKey = JSON.stringify(filters)
   const loading = settledKey !== requestKey
@@ -221,9 +227,7 @@ export function WalletsPage() {
       <PageHeader
         title="Wallets"
         description="Customer balances, built from an append-only ledger. Staff accounts are left out."
-        actions={
-          isAdmin ? <ReconcileButton onDone={setReport} /> : undefined
-        }
+        actions={isAdmin ? <ReconcileButton onDone={setReport} /> : undefined}
       />
 
       <WalletStatCards />
@@ -238,6 +242,7 @@ export function WalletsPage() {
         rows={rows}
         columns={columns}
         getKey={(w) => w.id}
+        rowHref={(w) => `/users/${w.user_id}/wallet`}
         minWidth={980}
         caption="Wallets"
         empty={{
@@ -250,9 +255,13 @@ export function WalletsPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p), "1"),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1", "1")
+          },
           sort: sort === "balance" ? null : sort,
           onSortChange: (s) => setParam("sort", s ?? "balance", "balance"),
         }}
@@ -407,7 +416,9 @@ function ReconcileResult({
     <Modal
       open={report !== null}
       onOpenChange={(o) => !o && onClose()}
-      title={clean ? "Every wallet matches its ledger" : "Some wallets don't match"}
+      title={
+        clean ? "Every wallet matches its ledger" : "Some wallets don't match"
+      }
       description={
         report
           ? `${num(report.checked)} wallet${report.checked === 1 ? "" : "s"} checked. Nothing was changed.`

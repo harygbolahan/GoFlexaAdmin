@@ -364,6 +364,7 @@ export function UserOrdersPage() {
         rows={rows}
         columns={columns}
         getKey={(o) => o.uuid}
+        rowHref={(o) => `/orders/${o.uuid}`}
         minWidth={680}
         caption="Orders from this user"
         empty={{
@@ -449,6 +450,7 @@ export function UserDepositsPage() {
         rows={rows}
         columns={columns}
         getKey={(d) => d.id}
+        rowHref={(d) => `/deposits/${d.id}`}
         minWidth={640}
         caption="Deposits from this user"
         empty={{ title: "No deposits yet" }}

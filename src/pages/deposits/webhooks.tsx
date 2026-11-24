@@ -163,7 +163,11 @@ export function WebhooksPage() {
           ) : rows.length === 0 ? (
             <EmptyState
               icon={Webhook}
-              title={show === "problems" ? "Nothing needs a look" : "No webhooks match"}
+              title={
+                show === "problems"
+                  ? "Nothing needs a look"
+                  : "No webhooks match"
+              }
               description={
                 show === "problems"
                   ? "Every webhook received so far matched a deposit and had a valid signature."

@@ -4,7 +4,12 @@ import { Eye, Paperclip, X } from "lucide-react"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Select } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { humanize } from "@/data/common"
@@ -25,20 +30,39 @@ import { dateTime, num } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
-const PER_PAGE = 25
 const POLL_MS = 30_000
 
-type View = "active" | "needs_reply" | "waiting" | "unassigned" | "mine" | "closed" | "all"
+type View =
+  | "active"
+  | "needs_reply"
+  | "waiting"
+  | "unassigned"
+  | "mine"
+  | "closed"
+  | "all"
 
-const VIEWS: { key: View; label: string; count: (s: TicketStats) => number }[] = [
-  { key: "active", label: "Active", count: (s) => s.open + s.awaiting_staff + s.awaiting_user },
-  { key: "needs_reply", label: "Needs reply", count: (s) => s.needs_reply },
-  { key: "waiting", label: "Waiting on customer", count: (s) => s.awaiting_user },
-  { key: "unassigned", label: "Unassigned", count: (s) => s.unassigned },
-  { key: "mine", label: "Mine", count: (s) => s.mine },
-  { key: "closed", label: "Closed", count: (s) => s.closed },
-  { key: "all", label: "All", count: (s) => s.open + s.awaiting_staff + s.awaiting_user + s.closed },
-]
+const VIEWS: { key: View; label: string; count: (s: TicketStats) => number }[] =
+  [
+    {
+      key: "active",
+      label: "Active",
+      count: (s) => s.open + s.awaiting_staff + s.awaiting_user,
+    },
+    { key: "needs_reply", label: "Needs reply", count: (s) => s.needs_reply },
+    {
+      key: "waiting",
+      label: "Waiting on customer",
+      count: (s) => s.awaiting_user,
+    },
+    { key: "unassigned", label: "Unassigned", count: (s) => s.unassigned },
+    { key: "mine", label: "Mine", count: (s) => s.mine },
+    { key: "closed", label: "Closed", count: (s) => s.closed },
+    {
+      key: "all",
+      label: "All",
+      count: (s) => s.open + s.awaiting_staff + s.awaiting_user + s.closed,
+    },
+  ]
 
 const SORTS: { value: TicketSort; label: string }[] = [
   { value: "queue", label: "Waiting longest" },
@@ -61,12 +85,14 @@ export function useCategoryLabel() {
   const categories = config?.support?.categories ?? []
   return {
     categories,
-    label: (key: string) => categories.find((c) => c.key === key)?.label ?? humanize(key),
+    label: (key: string) =>
+      categories.find((c) => c.key === key)?.label ?? humanize(key),
   }
 }
 
 export function TicketsListPage() {
   usePageTitle("Support tickets")
+  const [perPage, setPerPage] = usePerPage()
   const [params, setParams] = useSearchParams()
   const { staff, me } = useStaff()
   const { categories, label: categoryLabel } = useCategoryLabel()
@@ -132,7 +158,7 @@ export function TicketsListPage() {
     ...viewFilters,
     sort: sort === "queue" ? undefined : sort,
     page,
-    per_page: PER_PAGE,
+    per_page: perPage,
   }
   // "Mine" waits for the staff list, so it never shows unassigned tickets by mistake.
   const ready = view !== "mine" || staff !== null
@@ -199,7 +225,8 @@ export function TicketsListPage() {
     },
   ]
 
-  const filtersActive = q !== "" || category !== "all" || assignee !== "all" || sort !== "queue"
+  const filtersActive =
+    q !== "" || category !== "all" || assignee !== "all" || sort !== "queue"
 
   return (
     <div className="space-y-6">
@@ -260,10 +287,14 @@ export function TicketsListPage() {
         rows={rows}
         columns={columns}
         getKey={(t) => t.uuid}
+        rowHref={(t) => `/support/${t.uuid}`}
         minWidth={1000}
         caption="Support tickets"
         empty={{
-          title: filtersActive || view !== "active" ? "No tickets here" : "The queue is empty",
+          title:
+            filtersActive || view !== "active"
+              ? "No tickets here"
+              : "The queue is empty",
           description:
             filtersActive || view !== "active"
               ? "Try another view or clear the filters."
@@ -273,9 +304,13 @@ export function TicketsListPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p), "1"),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1", "1")
+          },
           sort: sort === "queue" ? null : sort,
           onSortChange: (s) => setParam("sort", s ?? "queue", "queue"),
         }}
@@ -336,7 +371,9 @@ export function TicketsListPage() {
                   className="w-full sm:w-auto"
                   onClick={() => {
                     setSearch("")
-                    setParams(view === "active" ? {} : { view }, { replace: true })
+                    setParams(view === "active" ? {} : { view }, {
+                      replace: true,
+                    })
                   }}
                 >
                   <X /> Clear filters
@@ -346,15 +383,26 @@ export function TicketsListPage() {
           </>
         }
         actions={(t) => <OpenLink ticket={t} />}
-        mobileCard={(t) => <TicketCard ticket={t} categoryLabel={categoryLabel} />}
+        mobileCard={(t) => (
+          <TicketCard ticket={t} categoryLabel={categoryLabel} />
+        )}
       />
     </div>
   )
 }
 
 /** Status in staff words: "Waiting on us" rather than "awaiting staff". */
-export function TicketStatusBadge({ ticket }: { ticket: Pick<AdminTicket, "status"> }) {
-  return <StatusBadge status={ticket.status} label={TICKET_STATUS_LABEL[ticket.status]} />
+export function TicketStatusBadge({
+  ticket,
+}: {
+  ticket: Pick<AdminTicket, "status">
+}) {
+  return (
+    <StatusBadge
+      status={ticket.status}
+      label={TICKET_STATUS_LABEL[ticket.status]}
+    />
+  )
 }
 
 function TicketSummary({
@@ -380,10 +428,17 @@ function TicketSummary({
       </p>
       {last && (
         <p className="mt-0.5 line-clamp-1 max-w-80 text-xs text-muted-foreground">
-          <span className={cn("font-medium", last.is_staff ? "text-foreground/70" : "text-foreground")}>
+          <span
+            className={cn(
+              "font-medium",
+              last.is_staff ? "text-foreground/70" : "text-foreground"
+            )}
+          >
             {last.is_staff ? `${last.author ?? "Staff"}:` : "Customer:"}
           </span>{" "}
-          {last.attachments > 0 && <Paperclip className="mr-0.5 inline size-3" />}
+          {last.attachments > 0 && (
+            <Paperclip className="mr-0.5 inline size-3" />
+          )}
           {last.snippet || (last.attachments > 0 ? "Attachment" : "")}
         </p>
       )}
@@ -391,7 +446,13 @@ function TicketSummary({
   )
 }
 
-function OpenLink({ ticket, stretch = false }: { ticket: AdminTicket; stretch?: boolean }) {
+function OpenLink({
+  ticket,
+  stretch = false,
+}: {
+  ticket: AdminTicket
+  stretch?: boolean
+}) {
   return (
     <Link
       to={`/support/${ticket.uuid}`}
@@ -425,13 +486,16 @@ function TicketCard({
           <dt className="text-xs text-muted-foreground">Assigned to</dt>
           <dd className="truncate font-medium">
             {ticket.assigned_to
-              ? ticket.assigned_to.full_name || `@${ticket.assigned_to.username}`
+              ? ticket.assigned_to.full_name ||
+                `@${ticket.assigned_to.username}`
               : "Unassigned"}
           </dd>
         </div>
         <div className="min-w-0">
           <dt className="text-xs text-muted-foreground">Last reply</dt>
-          <dd className="truncate font-medium">{since(ticket.last_reply_at)}</dd>
+          <dd className="truncate font-medium">
+            {since(ticket.last_reply_at)}
+          </dd>
         </div>
       </dl>
       <OpenLink ticket={ticket} stretch />

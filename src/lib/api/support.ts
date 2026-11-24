@@ -6,7 +6,8 @@ import type { OrderUserSummary } from "./orders"
  * The support queue (/admin/support/tickets/*), for admins and assistants.
  */
 
-export type TicketStatus = "open" | "awaiting_staff" | "awaiting_user" | "closed"
+export type TicketStatus =
+  "open" | "awaiting_staff" | "awaiting_user" | "closed"
 
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   open: "New",
@@ -83,10 +84,14 @@ export interface TicketStats {
 
 const base = "/admin/support/tickets"
 
-export const listTickets = (filters: TicketFilters, signal?: AbortSignal): Promise<Page<AdminTicket>> =>
+export const listTickets = (
+  filters: TicketFilters,
+  signal?: AbortSignal
+): Promise<Page<AdminTicket>> =>
   apiPage<AdminTicket>(base, { query: { ...filters }, signal })
 
-export const getTicketStats = (signal?: AbortSignal) => api<TicketStats>(`${base}/stats`, { signal })
+export const getTicketStats = (signal?: AbortSignal) =>
+  api<TicketStats>(`${base}/stats`, { signal })
 
 export const getTicket = (uuid: string, signal?: AbortSignal) =>
   api<AdminTicket>(`${base}/${uuid}`, { signal })
@@ -96,25 +101,36 @@ export function replyTicket(uuid: string, body: string, files: File[] = []) {
   const data = new FormData()
   data.append("body", body)
   for (const file of files) data.append("attachments[]", file)
-  return api<AdminTicket>(`${base}/${uuid}/messages`, { method: "POST", body: data })
+  return api<AdminTicket>(`${base}/${uuid}/messages`, {
+    method: "POST",
+    body: data,
+  })
 }
 
 export const assignTicket = (uuid: string, assigneeId: number | null) =>
-  api<AdminTicket>(`${base}/${uuid}/assign`, { method: "POST", body: { assignee_id: assigneeId } })
+  api<AdminTicket>(`${base}/${uuid}/assign`, {
+    method: "POST",
+    body: { assignee_id: assigneeId },
+  })
 
 /** The customer is notified. */
-export const closeTicket = (uuid: string) => api<AdminTicket>(`${base}/${uuid}/close`, { method: "POST" })
+export const closeTicket = (uuid: string) =>
+  api<AdminTicket>(`${base}/${uuid}/close`, { method: "POST" })
 
 /* --------------------------------- Helpers -------------------------------- */
 
 /** The tail of the uuid, as for orders and deposits. */
-export const ticketNumber = (uuid: string) => uuid.replace(/-/g, "").slice(-8).toUpperCase()
+export const ticketNumber = (uuid: string) =>
+  uuid.replace(/-/g, "").slice(-8).toUpperCase()
 
 export const formatBytes = (bytes: number) =>
-  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
+  bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`
 
 /** Matches the backend's TicketAttachments::MIMES. */
-export const ATTACH_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+export const ATTACH_ACCEPT =
+  ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
 export const ATTACH_ALLOWED = /\.(jpe?g|png|webp|pdf)$/i
 
 /* ------------------------- Shared "needs reply" count ---------------------- */
@@ -122,7 +138,8 @@ export const ATTACH_ALLOWED = /\.(jpe?g|png|webp|pdf)$/i
 const CHANGED = "goflexa:support-changed"
 
 /** Tell the sidebar badge (and any open list) that the queue changed. */
-export const announceSupportChange = () => window.dispatchEvent(new Event(CHANGED))
+export const announceSupportChange = () =>
+  window.dispatchEvent(new Event(CHANGED))
 
 /**
  * The queue counts, refreshed every minute and whenever this tab changes a

@@ -1,16 +1,48 @@
 import * as React from "react"
-import { Link, useSearchParams } from "react-router-dom"
-import { Ban, Eye, ShieldCheck, UserPlus, Users, Wallet, X } from "lucide-react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import {
+  Ban,
+  ChevronDown,
+  Copy,
+  Download,
+  Eye,
+  KeyRound,
+  Layers,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  ShieldCheck,
+  SlidersHorizontal,
+  UserPlus,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react"
 import { useAuth } from "@/auth/auth"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Badge, Card, Select } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  Badge,
+  Card,
+  DropdownMenu,
+  Field,
+  Input,
+  MenuItem,
+  Popover,
+  Select,
+} from "@/components/ui/kit"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import { Avatar, Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { errorMessage, type PageMeta } from "@/lib/api/client"
 import {
   getUserStats,
   listUsers,
+  permissions,
   roleOf,
   ROLE_LABEL,
   TIER_LABEL,
@@ -20,11 +52,11 @@ import {
   type UserSort,
   type UserStats,
 } from "@/lib/api/users"
-import { usePageTitle } from "@/lib/hooks"
+import { useCopy, usePageTitle } from "@/lib/hooks"
+import { useToast } from "@/components/ui/toast"
+import { downloadCsv, EXPORT_CAP, fetchAllPages } from "@/lib/csv"
 import { dateTime, num, usd } from "@/lib/format"
 import { cn } from "@/lib/utils"
-
-const PER_PAGE = 25
 
 /** "Nov 22, 2026, 3:04 PM". */
 const dateTimeWithYear = (iso: string) =>
@@ -146,6 +178,7 @@ const SORTS: { value: UserSort; label: string }[] = [
 
 export function UsersListPage() {
   usePageTitle("Users")
+  const [perPage, setPerPage] = usePerPage()
   const { isAdmin } = useAuth()
   const [params, setParams] = useSearchParams()
 
@@ -154,7 +187,14 @@ export function UsersListPage() {
   const status = params.get("status") ?? "all"
   const role = params.get("role") ?? "all"
   const trashed = params.get("trashed") ?? "without"
+  const below = params.get("balance_below") ?? ""
+  const above = params.get("balance_above") ?? ""
+  const active = params.get("active") ?? ""
+  const verified = params.get("verified") ?? "all"
   const sort = (params.get("sort") ?? "newest") as UserSort
+  const toast = useToast()
+  const copy = useCopy()
+  const [exporting, setExporting] = React.useState(false)
   const page = Math.max(1, Number(params.get("page")) || 1)
 
   const [search, setSearch] = React.useState(q)
@@ -192,9 +232,13 @@ export function UsersListPage() {
     role: role === "all" ? undefined : (role as UserFilters["role"]),
     trashed:
       trashed === "without" ? undefined : (trashed as UserFilters["trashed"]),
+    balance_below: below || undefined,
+    balance_above: above || undefined,
+    active_within_days: Number(active) || undefined,
+    email_verified: verified === "all" ? undefined : verified === "yes",
     sort: sort === "newest" ? undefined : sort,
     page,
-    per_page: PER_PAGE,
+    per_page: perPage,
   }
   const requestKey = JSON.stringify(filters)
   const loading = settledKey !== requestKey
@@ -314,13 +358,135 @@ export function UsersListPage() {
     status !== "all" ||
     role !== "all" ||
     trashed !== "without" ||
+    below !== "" ||
+    above !== "" ||
+    active !== "" ||
+    verified !== "all" ||
     sort !== "newest"
+  const moreFilters =
+    (below !== "" ? 1 : 0) +
+    (above !== "" ? 1 : 0) +
+    (active !== "" ? 1 : 0) +
+    (verified !== "all" ? 1 : 0)
+
+  /** Every user matching the filters (up to the export cap). */
+  const everyone = async () => {
+    const { rows: all, truncated } = await fetchAllPages((p, n) =>
+      listUsers({ ...filters, page: p, per_page: n })
+    )
+    if (truncated)
+      toast.warning(
+        `Only the first ${num(EXPORT_CAP)} users`,
+        "Narrow the filters to reach the rest."
+      )
+    return all
+  }
+
+  const runExport = async (kind: "csv" | "emails" | "phones") => {
+    setExporting(true)
+    try {
+      const all = await everyone()
+      if (kind === "csv") {
+        downloadCsv(
+          "users.csv",
+          [
+            "id",
+            "username",
+            "full_name",
+            "email",
+            "email_verified",
+            "phone",
+            "tier",
+            "status",
+            "role",
+            "balance_usd",
+            "orders",
+            "last_login_at",
+            "created_at",
+          ],
+          all.map((u) => [
+            u.id,
+            u.username,
+            u.full_name,
+            u.email,
+            u.email_verified ? "yes" : "no",
+            u.phone ?? "",
+            u.tier,
+            u.status,
+            roleOf(u),
+            u.wallet_balance?.amount ?? "0",
+            u.orders_count ?? 0,
+            u.last_login_at ?? "",
+            u.created_at,
+          ])
+        )
+        toast.success(
+          "Export ready",
+          `${num(all.length)} users saved to users.csv.`
+        )
+      } else {
+        const values = [
+          ...new Set(
+            all
+              .map((u) => (kind === "emails" ? u.email : u.phone))
+              .filter((v): v is string => Boolean(v))
+          ),
+        ]
+        await copy(
+          values.join(", "),
+          `${num(values.length)} ${kind === "emails" ? "email addresses" : "phone numbers"} copied`
+        )
+      }
+    } catch (err) {
+      toast.error("Couldn't export users", errorMessage(err))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Users"
         description="Customers and staff. Open a user to manage their account, wallet and access."
+        actions={
+          <DropdownMenu
+            triggerLabel="Export users"
+            triggerClassName={buttonVariants({ variant: "outline" })}
+            trigger={
+              <>
+                {exporting ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Download />
+                )}
+                Export <ChevronDown className="opacity-60" />
+              </>
+            }
+          >
+            <MenuItem
+              icon={Download}
+              onClick={() => runExport("csv")}
+              disabled={exporting}
+            >
+              Download CSV
+            </MenuItem>
+            <MenuItem
+              icon={Copy}
+              onClick={() => runExport("emails")}
+              disabled={exporting}
+            >
+              Copy all emails
+            </MenuItem>
+            <MenuItem
+              icon={Copy}
+              onClick={() => runExport("phones")}
+              disabled={exporting}
+            >
+              Copy all phone numbers
+            </MenuItem>
+          </DropdownMenu>
+        }
       />
 
       <UserStatCards />
@@ -335,6 +501,7 @@ export function UsersListPage() {
         rows={rows}
         columns={columns}
         getKey={(u) => u.id}
+        rowHref={(u) => `/users/${u.id}`}
         minWidth={isAdmin ? 1240 : 1170}
         caption="Users"
         empty={{
@@ -347,9 +514,13 @@ export function UsersListPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p), "1"),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1", "1")
+          },
           sort: sort === "newest" ? null : sort,
           onSortChange: (s) => setParam("sort", s ?? "newest", "newest"),
         }}
@@ -406,6 +577,88 @@ export function UsersListPage() {
                 <option value="with">Include deleted</option>
                 <option value="only">Deleted only</option>
               </Select>
+              <Popover
+                triggerLabel="More filters"
+                align="start"
+                triggerClassName={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "w-full sm:w-auto"
+                )}
+                trigger={
+                  <>
+                    <SlidersHorizontal /> More filters
+                    {moreFilters > 0 && (
+                      <Badge tone="brand" className="ml-1">
+                        {moreFilters}
+                      </Badge>
+                    )}
+                  </>
+                }
+                popupClassName="w-72"
+              >
+                <div className="space-y-3 p-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Balance below ($)">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        key={`below-${below}`}
+                        defaultValue={below}
+                        onBlur={(e) =>
+                          setParam("balance_below", e.target.value.trim(), "")
+                        }
+                        onKeyDown={(e) =>
+                          e.key === "Enter" && e.currentTarget.blur()
+                        }
+                      />
+                    </Field>
+                    <Field label="Balance above ($)">
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        key={`above-${above}`}
+                        defaultValue={above}
+                        onBlur={(e) =>
+                          setParam("balance_above", e.target.value.trim(), "")
+                        }
+                        onKeyDown={(e) =>
+                          e.key === "Enter" && e.currentTarget.blur()
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Signed in">
+                    <Select
+                      value={active}
+                      onChange={(e) => setParam("active", e.target.value, "")}
+                    >
+                      <option value="">Any time</option>
+                      <option value="1">In the last day</option>
+                      <option value="7">In the last 7 days</option>
+                      <option value="30">In the last 30 days</option>
+                      <option value="90">In the last 90 days</option>
+                    </Select>
+                  </Field>
+                  <Field label="Email">
+                    <Select
+                      value={verified}
+                      onChange={(e) => setParam("verified", e.target.value)}
+                    >
+                      <option value="all">Verified or not</option>
+                      <option value="yes">Verified</option>
+                      <option value="no">Not verified</option>
+                    </Select>
+                  </Field>
+                  <p className="text-xs text-muted-foreground">
+                    Users without a wallet count as $0. Export uses every
+                    filter.
+                  </p>
+                </div>
+              </Popover>
               <div className={filtersActive ? "" : "col-span-2 sm:col-span-1"}>
                 <Select
                   aria-label="Sort users"
@@ -498,6 +751,7 @@ function RowActions({
       >
         <Eye /> View
       </Link>
+      <UserMenu user={user} isAdmin={isAdmin} />
       <Link
         to={`/users/${user.id}/wallet`}
         className={link}
@@ -515,6 +769,67 @@ function RowActions({
         </Link>
       )}
     </div>
+  )
+}
+
+/** The ⋯ menu: open the user page straight into one of its dialogs. */
+function UserMenu({ user, isAdmin }: { user: AdminUser; isAdmin: boolean }) {
+  const navigate = useNavigate()
+  const { user: me } = useAuth()
+  const perms = permissions(user, { isAdmin, uuid: me?.uuid })
+  const deleted = user.deleted_at !== null
+  const open = (action: string, tab = "") =>
+    navigate(`/users/${user.id}${tab}?do=${action}`)
+  const items = [
+    perms.adjustWallet &&
+      !deleted && {
+        icon: Wallet,
+        label: "Adjust wallet…",
+        run: () => open("adjust", "/wallet"),
+      },
+    perms.edit && {
+      icon: Pencil,
+      label: "Edit details…",
+      run: () => open("edit"),
+    },
+    perms.changeTier && {
+      icon: Layers,
+      label: "Change tier…",
+      run: () => open("tier"),
+    },
+    perms.manageAccess &&
+      !deleted && {
+        icon: KeyRound,
+        label: "Set a password…",
+        run: () => open("password"),
+      },
+    user.status === "active" &&
+      perms.suspend &&
+      !deleted && {
+        icon: Ban,
+        label: "Suspend…",
+        run: () => open("suspend"),
+        danger: true,
+      },
+  ].filter(Boolean) as {
+    icon: React.ElementType
+    label: string
+    run: () => void
+    danger?: boolean
+  }[]
+  if (items.length === 0) return null
+  return (
+    <DropdownMenu
+      triggerLabel={`Actions for ${user.username}`}
+      triggerClassName={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+      trigger={<MoreHorizontal />}
+    >
+      {items.map((i) => (
+        <MenuItem key={i.label} icon={i.icon} danger={i.danger} onClick={i.run}>
+          {i.label}
+        </MenuItem>
+      ))}
+    </DropdownMenu>
   )
 }
 

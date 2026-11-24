@@ -138,6 +138,12 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             confirmOff: "Customers can no longer buy data.",
           },
           {
+            key: "features.airtime",
+            label: "Airtime",
+            confirmOff: "Customers can no longer buy airtime.",
+          },
+          { key: "features.tutorials", label: "Tutorials page" },
+          {
             key: "features.esim",
             label: "eSIM",
             confirmOff: "Customers can no longer buy eSIMs.",
@@ -155,19 +161,21 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           {
             key: "features.proxy",
             label: "Proxies",
-            confirmOff: "Proxies disappear from the user app's menu and Home page.",
+            confirmOff:
+              "Proxies disappear from the user app's menu and Home page.",
           },
           {
             key: "features.giftcards",
             label: "Gift cards",
-            confirmOff: "Gift cards disappear from the user app's menu and Home page.",
+            confirmOff:
+              "Gift cards disappear from the user app's menu and Home page.",
           },
         ],
       },
       {
         title: "Coming soon",
         description:
-          "While on, the service is listed with a \"Soon\" badge and opens a coming-soon page instead of the shop. Turning it off launches the service.",
+          'While on, the service is listed with a "Soon" badge and opens a coming-soon page instead of the shop. Turning it off launches the service.',
         fields: [
           {
             key: "features.esim_coming_soon",
@@ -180,13 +188,13 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             key: "features.proxy_coming_soon",
             label: "Proxies coming soon",
             confirmOff:
-              "There's no proxy shop yet, so customers will see \"not available yet\" instead of the coming-soon page.",
+              'There\'s no proxy shop yet, so customers will see "not available yet" instead of the coming-soon page.',
           },
           {
             key: "features.giftcards_coming_soon",
             label: "Gift cards coming soon",
             confirmOff:
-              "There's no gift card shop yet, so customers will see \"not available yet\" instead of the coming-soon page.",
+              'There\'s no gift card shop yet, so customers will see "not available yet" instead of the coming-soon page.',
           },
         ],
       },
@@ -501,12 +509,33 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         ],
       },
       {
+        title: "Airtime",
+        fields: [
+          { key: "data.airtime_provider", label: "Airtime supplier" },
+          {
+            key: "data.airtime_min_ngn",
+            label: "Smallest top-up",
+            unit: "NGN",
+          },
+          { key: "data.airtime_max_ngn", label: "Largest top-up", unit: "NGN" },
+          {
+            key: "data.airtime_cost_pct",
+            label: "Supplier charges",
+            unit: "% of face value",
+          },
+        ],
+      },
+      {
         title: "Vicom",
         fields: [
           { key: "data.vicom_api_key", label: "API token" },
           { key: "data.vicom_base_url", label: "Base URL" },
           { key: "data.vicom_requery_path", label: "Status check path" },
           { key: "data.vicom_plan_types", label: "Plan types to sync" },
+          { key: "data.vicom_balance_path", label: "Balance path" },
+          { key: "data.vicom_plans_path", label: "Plan list path" },
+          { key: "data.vicom_data_path", label: "Data purchase path" },
+          { key: "data.vicom_airtime_path", label: "Airtime purchase path" },
         ],
       },
       {
@@ -515,6 +544,9 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "data.msorg_api_key", label: "API token" },
           { key: "data.msorg_base_url", label: "Base URL" },
           { key: "data.msorg_requery_path", label: "Status check path" },
+          { key: "data.msorg_balance_path", label: "Balance path" },
+          { key: "data.msorg_data_path", label: "Data purchase path" },
+          { key: "data.msorg_airtime_path", label: "Airtime purchase path" },
         ],
       },
       {
@@ -523,6 +555,12 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "data.topupmate_api_key", label: "API token" },
           { key: "data.topupmate_base_url", label: "Base URL" },
           { key: "data.topupmate_requery_path", label: "Status check path" },
+          { key: "data.topupmate_balance_path", label: "Balance path" },
+          { key: "data.topupmate_data_path", label: "Data purchase path" },
+          {
+            key: "data.topupmate_airtime_path",
+            label: "Airtime purchase path",
+          },
         ],
       },
     ],
@@ -685,6 +723,17 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           },
         ],
       },
+      {
+        title: "Supplier call log",
+        fields: [
+          { key: "orders.supplier_log_enabled", label: "Log supplier calls" },
+          {
+            key: "orders.supplier_log_days",
+            label: "Keep the log for",
+            unit: "days",
+          },
+        ],
+      },
     ],
   },
   {
@@ -797,7 +846,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           {
             key: "auth.staff_alerts_to",
             label: "Staff alerts go to",
-            hint: "\"staff\" = every admin and assistant, \"admins\" = admins only. Supplier balance alerts always go to admins only.",
+            hint: '"staff" = every admin and assistant, "admins" = admins only. Supplier balance alerts always go to admins only.',
           },
           { key: "auth.notify_new_login", label: "New login alert" },
         ],
@@ -863,6 +912,15 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         fields: [
           { key: "mail.from_address", label: "From address" },
           { key: "mail.from_name", label: "From name" },
+        ],
+      },
+      {
+        title: "Announcements",
+        fields: [
+          {
+            key: "mail.broadcast_batch_size",
+            label: "People per batch (one batch a minute)",
+          },
         ],
       },
     ],

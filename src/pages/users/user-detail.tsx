@@ -5,6 +5,7 @@ import {
   useNavigate,
   useOutletContext,
   useParams,
+  useSearchParams,
 } from "react-router-dom"
 import {
   Ban,
@@ -143,6 +144,15 @@ export function UserDetailLayout() {
   return <UserDetail user={user} reload={reload} />
 }
 
+/** Dialogs a link can open with ?do=. */
+export const OPENABLE = [
+  "edit",
+  "tier",
+  "suspend",
+  "adjust",
+  "password",
+] as const
+
 type DialogName =
   | "edit"
   | "tier"
@@ -165,7 +175,28 @@ function UserDetail({
   const confirm = useConfirm()
   const navigate = useNavigate()
   const [dialog, setDialog] = React.useState<DialogName>(null)
+  const [params, setParams] = useSearchParams()
   usePageTitle(displayName(user))
+
+  // ?do=<dialog> (from a list row's menu) opens that dialog once.
+  const requested = params.get("do")
+  const [handled, setHandled] = React.useState<string | null>(null)
+  if (requested && requested !== handled) {
+    setHandled(requested)
+    if ((OPENABLE as readonly string[]).includes(requested))
+      setDialog(requested as DialogName)
+  }
+  React.useEffect(() => {
+    if (!requested) return
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete("do")
+        return next
+      },
+      { replace: true }
+    )
+  }, [requested, setParams])
 
   const perms = permissions(user, { isAdmin, uuid: me?.uuid })
   const role = roleOf(user)

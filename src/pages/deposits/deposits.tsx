@@ -15,7 +15,12 @@ import { useAuth } from "@/auth/auth"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Badge, Input, Select } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import {
   CopyButton,
   DetailList,
@@ -55,7 +60,6 @@ import { dateTime, fullDateTime, money, num } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
-const PER_PAGE = 25
 const POLL_MS = 20_000
 
 const SORTS: { value: DepositSort; label: string }[] = [
@@ -140,7 +144,8 @@ function DepositStatCards() {
       value: num(stats.needs_review + stats.underpaid_held),
       note: `${num(stats.needs_review)} in review · ${num(stats.underpaid_held)} underpaid held`,
       icon: AlertTriangle,
-      tone: stats.needs_review + stats.underpaid_held > 0 ? "warning" : "default",
+      tone:
+        stats.needs_review + stats.underpaid_held > 0 ? "warning" : "default",
     },
   ]
   return <StatCards items={items} />
@@ -150,6 +155,7 @@ function DepositStatCards() {
 
 export function DepositsListPage() {
   usePageTitle("Deposits")
+  const [perPage, setPerPage] = usePerPage()
   const [params, setParams] = useSearchParams()
 
   const q = params.get("q") ?? ""
@@ -195,8 +201,9 @@ export function DepositsListPage() {
     to: to || undefined,
     sort: sort === "newest" ? undefined : sort,
     page,
-    per_page: PER_PAGE,
+    per_page: perPage,
   }
+  const [reloadTick, setReloadTick] = React.useState(0)
   const requestKey = JSON.stringify(filters)
   const loading = settledKey !== requestKey
 
@@ -214,7 +221,9 @@ export function DepositsListPage() {
       })
       .finally(() => !ctrl.signal.aborted && setSettledKey(requestKey))
     return () => ctrl.abort()
-  }, [requestKey])
+  }, [requestKey, reloadTick])
+
+  const reload = () => setReloadTick((t) => t + 1)
 
   const columns: Column<AdminDeposit>[] = [
     {
@@ -315,6 +324,7 @@ export function DepositsListPage() {
         rows={rows}
         columns={columns}
         getKey={(d) => d.id}
+        rowHref={(d) => `/deposits/${d.id}`}
         minWidth={1100}
         caption="Deposits"
         empty={{
@@ -327,9 +337,13 @@ export function DepositsListPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p), "1"),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1", "1")
+          },
           sort: sort === "newest" ? null : sort,
           onSortChange: (s) => setParam("sort", s ?? "newest", "newest"),
         }}
@@ -418,7 +432,12 @@ export function DepositsListPage() {
             </div>
           </>
         }
-        actions={(d) => <ViewLink deposit={d} />}
+        actions={(d) => (
+          <div className="flex items-center justify-end gap-1.5">
+            <ViewLink deposit={d} />
+            <ReverifyButton deposit={d} onDone={reload} />
+          </div>
+        )}
         mobileCard={(d) => <DepositCard deposit={d} />}
       />
     </div>
@@ -443,6 +462,55 @@ function ViewLink({
     >
       <Eye /> View
     </Link>
+  )
+}
+
+/** Re-verify from the list (admins, while the deposit can still be checked). */
+function ReverifyButton({
+  deposit,
+  onDone,
+}: {
+  deposit: AdminDeposit
+  onDone: () => void
+}) {
+  const { isAdmin } = useAuth()
+  const toast = useToast()
+  const [busy, setBusy] = React.useState(false)
+  if (!isAdmin || reverifyBlockedBy(deposit, isAdmin) !== null) return null
+  const run = async () => {
+    setBusy(true)
+    try {
+      const next = await reverifyDeposit(deposit.id)
+      if (next.ledger_entry_id !== null && deposit.ledger_entry_id === null)
+        toast.success(
+          "Deposit credited",
+          next.credited
+            ? `${fmt(next.credited)} added to the wallet.`
+            : undefined
+        )
+      else
+        toast.info(
+          "Checked with the gateway",
+          `The gateway says: ${next.provider_status ?? "no status"}.`
+        )
+      onDone()
+    } catch (err) {
+      toast.error("Couldn't re-verify", errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      onClick={run}
+      disabled={busy}
+      aria-label={`Re-verify deposit ${depositNumber(deposit.uuid)} with the gateway`}
+      title="Re-verify with the gateway"
+    >
+      {busy ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+    </Button>
   )
 }
 
@@ -568,7 +636,10 @@ function DepositDetail({
       const next = await reverifyDeposit(deposit.id)
       onChange(next)
       if (next.ledger_entry_id !== null && deposit.ledger_entry_id === null)
-        toast.success("Deposit credited", `${fmt(next.credited)} added to the wallet.`)
+        toast.success(
+          "Deposit credited",
+          `${fmt(next.credited)} added to the wallet.`
+        )
       else
         toast.info(
           "Checked with the gateway",
@@ -611,11 +682,14 @@ function DepositDetail({
         <Notice
           tone="warning"
           title={
-            deposit.status === "underpaid" ? "Underpaid and held" : "Held for review"
+            deposit.status === "underpaid"
+              ? "Underpaid and held"
+              : "Held for review"
           }
         >
           {HOLD_REASONS[holdReason] ?? humanize(holdReason)}
-          {deposit.paid && ` The gateway reported ${fmt(deposit.paid)} received.`}
+          {deposit.paid &&
+            ` The gateway reported ${fmt(deposit.paid)} received.`}
         </Notice>
       )}
       {deposit.status === "underpaid" && deposit.ledger_entry_id !== null && (
@@ -627,8 +701,8 @@ function DepositDetail({
       )}
       {deposit.status === "needs_review" && !holdReason && (
         <Notice tone="warning" title="Needs review">
-          The gateway's answer couldn't be settled automatically. Re-verify
-          with the gateway; nothing is credited unless it says the payment is
+          The gateway's answer couldn't be settled automatically. Re-verify with
+          the gateway; nothing is credited unless it says the payment is
           complete.
         </Notice>
       )}
@@ -653,7 +727,10 @@ function DepositDetail({
                   "Credited to wallet",
                   <span
                     key="c"
-                    className={cn("font-semibold", deposit.credited && "text-success")}
+                    className={cn(
+                      "font-semibold",
+                      deposit.credited && "text-success"
+                    )}
                   >
                     {deposit.credited ? fmt(deposit.credited) : "Not credited"}
                   </span>,
@@ -662,11 +739,17 @@ function DepositDetail({
                 [
                   "Address",
                   deposit.address ? (
-                    <span key="a" className="inline-flex max-w-full items-start gap-1">
+                    <span
+                      key="a"
+                      className="inline-flex max-w-full items-start gap-1"
+                    >
                       <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px] break-all">
                         {deposit.address}
                       </code>
-                      <CopyButton text={deposit.address} label="Address copied" />
+                      <CopyButton
+                        text={deposit.address}
+                        label="Address copied"
+                      />
                     </span>
                   ) : (
                     "—"
@@ -689,10 +772,15 @@ function DepositDetail({
                     "—"
                   ),
                 ],
-                ["Expires", deposit.expires_at ? fullDateTime(deposit.expires_at) : "—"],
+                [
+                  "Expires",
+                  deposit.expires_at ? fullDateTime(deposit.expires_at) : "—",
+                ],
                 [
                   "Last checked",
-                  deposit.last_checked_at ? fullDateTime(deposit.last_checked_at) : "Never",
+                  deposit.last_checked_at
+                    ? fullDateTime(deposit.last_checked_at)
+                    : "Never",
                 ],
               ]}
             />
@@ -740,8 +828,18 @@ function DepositDetail({
           <SectionCard title="References">
             <DetailList
               items={[
-                ["Deposit number", <Mono key="n" copy>{number}</Mono>],
-                ["Deposit UUID", <Mono key="u" copy>{deposit.uuid}</Mono>],
+                [
+                  "Deposit number",
+                  <Mono key="n" copy>
+                    {number}
+                  </Mono>,
+                ],
+                [
+                  "Deposit UUID",
+                  <Mono key="u" copy>
+                    {deposit.uuid}
+                  </Mono>,
+                ],
                 [
                   "Gateway reference",
                   deposit.gateway_reference ? (

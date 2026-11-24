@@ -15,6 +15,14 @@ const PHRASES: Record<string, string> = {
   "price_override.updated": "changed a price override",
   "price_override.deleted": "removed a price override",
   "provider.updated": "changed a supplier",
+  "provider.cache_cleared": "cleared a supplier's cache",
+  "number_service.updated": "showed or hid a number service",
+  "number_service.bulk_updated": "showed or hid several number services",
+  "tutorial.created": "added a tutorial",
+  "tutorial.updated": "changed a tutorial",
+  "tutorial.deleted": "deleted a tutorial",
+  "broadcast.sent": "sent an announcement",
+  "broadcast.cancelled": "stopped an announcement",
   "order.refunded": "refunded an order",
   "order.completed_manually": "completed an order by hand",
   "account_credentials.viewed": "viewed an order's account credentials",
@@ -109,6 +117,12 @@ function link(entry: AuditEntry): string | undefined {
       return "/pricing/fx-rates"
     case "price_override":
       return "/pricing/overrides"
+    case "number_service":
+      return "/numbers"
+    case "tutorial":
+      return "/tutorials"
+    case "broadcast":
+      return "/announcements"
     case "provider":
       return "/providers"
     case "smm_panel":

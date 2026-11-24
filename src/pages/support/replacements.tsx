@@ -13,7 +13,12 @@ import {
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Field, Select, Textarea } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import { Modal } from "@/components/ui/modal"
 import { DetailList, Notice, PageHeader } from "@/components/ui/page"
 import { StatCards, type StatCardItem } from "@/components/ui/stat-cards"
@@ -44,7 +49,6 @@ import { dateTime, fullDateTime, money, num, timeAgo } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
-const PER_PAGE = 50
 const REFRESH_MS = 30_000
 
 const SORTS = [
@@ -71,6 +75,7 @@ function warrantyText(r: Replacement): { text: string; ended: boolean } | null {
 
 export function ReplacementsPage() {
   usePageTitle("Replacements")
+  const [perPage, setPerPage] = usePerPage()
   const [params, setParams] = useSearchParams()
   const view = (params.get("view") ?? "waiting") as ReplacementView
   const sort = (params.get("sort") ?? "queue") as Sort
@@ -120,7 +125,7 @@ export function ReplacementsPage() {
     const ctrl = new AbortController()
     const key = JSON.stringify([view, sort, page, q])
     listReplacements(
-      { view, sort, q: q || undefined, page, per_page: PER_PAGE },
+      { view, sort, q: q || undefined, page, per_page: perPage },
       ctrl.signal
     )
       .then(({ data, meta, canRefund }) => {
@@ -132,7 +137,7 @@ export function ReplacementsPage() {
       .catch((err) => !ctrl.signal.aborted && setError(err))
       .finally(() => !ctrl.signal.aborted && setLoadedKey(`${key}#${version}`))
     return () => ctrl.abort()
-  }, [view, sort, page, q, version])
+  }, [view, sort, page, q, version, perPage])
 
   const columns: Column<Replacement>[] = [
     {
@@ -296,9 +301,13 @@ export function ReplacementsPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p)),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1")
+          },
         }}
         empty={{
           title: filtered ? "No claims match" : "Nothing waiting",

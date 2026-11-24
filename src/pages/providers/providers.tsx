@@ -1,15 +1,17 @@
 import * as React from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
+  Activity,
   AlertTriangle,
+  Eraser,
   ExternalLink,
+  PlugZap,
   KeyRound,
   ListOrdered,
   Loader2,
   MoreHorizontal,
   Pencil,
   RefreshCw,
-  Wallet,
 } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -34,8 +36,11 @@ import {
   keysLink,
   listAdminProviders,
   openOrdersLink,
+  clearSupplierCache,
+  listSupplierCalls,
   refreshProviderBalance,
   syncNumberCatalog,
+  type SupplierCall,
   updateProvider,
   type AdminProvider,
 } from "@/lib/api/providers"
@@ -164,12 +169,12 @@ export function ProvidersPage() {
       setBalances((b) => ({ ...b, [p.id]: reading }))
       if (reading.status === "unavailable") {
         toast.warning(
-          "No balance",
+          "Connection failed",
           reading.error ?? "The supplier did not answer."
         )
       } else {
         toast.success(
-          "Balance refreshed",
+          "Connected · balance read",
           `${p.slug}: ${reading.balance ? money(Number(reading.balance.amount), reading.balance.currency) : "unknown"}`
         )
       }
@@ -177,6 +182,20 @@ export function ProvidersPage() {
       toast.error("Couldn't check the balance", errorMessage(err))
     } finally {
       setBusyFor(p.id)
+    }
+  }
+
+  const [callsFor, setCallsFor] = React.useState<AdminProvider | null>(null)
+
+  const clearCache = async (p: AdminProvider) => {
+    try {
+      await clearSupplierCache(p.id)
+      toast.success(
+        "Cache cleared",
+        `${p.slug}: prices, stock checks and the balance are read fresh next time.`
+      )
+    } catch (err) {
+      toast.error("Couldn't clear the cache", errorMessage(err))
     }
   }
 
@@ -317,6 +336,31 @@ export function ProvidersPage() {
         ),
     },
     {
+      id: "calls",
+      header: "Calls (24h)",
+      align: "right",
+      sortValue: (p) => p.failed_calls_24h ?? 0,
+      cell: (p) => (
+        <button
+          type="button"
+          onClick={() => setCallsFor(p)}
+          className="text-right tabular-nums hover:underline"
+          title={
+            p.last_call_at
+              ? `Last call ${fullDateTime(p.last_call_at)}`
+              : "No calls logged yet"
+          }
+        >
+          {p.calls_24h ?? 0}
+          {(p.failed_calls_24h ?? 0) > 0 && (
+            <span className="ml-1.5 font-medium text-destructive">
+              · {p.failed_calls_24h} failed
+            </span>
+          )}
+        </button>
+      ),
+    },
+    {
       id: "balance",
       header: "Balance",
       align: "right",
@@ -392,7 +436,7 @@ export function ProvidersPage() {
 
       {balanceError && (
         <Notice tone="info" title="Balances didn't load">
-          {balanceError} Use "Check balance" on a row to read one directly.
+          {balanceError} Use "Test connection" on a row to read one directly.
         </Notice>
       )}
 
@@ -442,11 +486,17 @@ export function ProvidersPage() {
                 Edit label and order
               </MenuItem>
               <MenuItem
-                icon={Wallet}
+                icon={PlugZap}
                 disabled={Boolean(busy[p.id])}
                 onClick={() => checkBalance(p)}
               >
-                Check balance
+                Test connection (reads balance)
+              </MenuItem>
+              <MenuItem icon={Activity} onClick={() => setCallsFor(p)}>
+                Call log
+              </MenuItem>
+              <MenuItem icon={Eraser} onClick={() => clearCache(p)}>
+                Clear cache
               </MenuItem>
               {p.vertical === "numbers" ? (
                 <MenuItem
@@ -482,6 +532,8 @@ export function ProvidersPage() {
           )
         }}
       />
+
+      <CallLogDialog provider={callsFor} onClose={() => setCallsFor(null)} />
 
       <EditProviderDialog
         open={open}
@@ -688,6 +740,148 @@ function EditProviderDialog({
                 <span>{timeAgo(provider.updated_at)}</span>
               </div>
             )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+/** The last calls made to one supplier: method, path, status and time taken. */
+function CallLogDialog({
+  provider,
+  onClose,
+}: {
+  provider: AdminProvider | null
+  onClose: () => void
+}) {
+  const [show, setShow] = React.useState<"all" | "failed">("all")
+  const [page, setPage] = React.useState(1)
+  const [rows, setRows] = React.useState<SupplierCall[] | null>(null)
+  const [meta, setMeta] = React.useState<{
+    last_page: number
+    total: number
+    logging?: boolean
+    keep_days?: number
+  } | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const [loadedKey, setLoadedKey] = React.useState<string | null>(null)
+  const id = provider?.id
+  const key = `${id}:${show}:${page}`
+
+  React.useEffect(() => {
+    if (!id) return
+    const ctrl = new AbortController()
+    listSupplierCalls(id, { show, page, per_page: 50 }, ctrl.signal)
+      .then((res) => {
+        setRows(res.data)
+        setMeta(res.meta)
+        setError(null)
+      })
+      .catch((err) => !ctrl.signal.aborted && setError(errorMessage(err)))
+      .finally(
+        () => !ctrl.signal.aborted && setLoadedKey(`${id}:${show}:${page}`)
+      )
+    return () => ctrl.abort()
+  }, [id, show, page])
+  const shown = loadedKey === key ? rows : null
+
+  return (
+    <Modal
+      open={provider !== null}
+      onOpenChange={(o) => {
+        if (!o) {
+          onClose()
+          setPage(1)
+          setShow("all")
+        }
+      }}
+      title={`Call log · ${provider?.slug ?? ""}`}
+      description={
+        meta?.logging === false
+          ? "Logging is off (Settings → Orders)."
+          : `Every call to this supplier, newest first, kept ${meta?.keep_days ?? 7} days. Query strings and bodies are never stored.`
+      }
+      size="lg"
+    >
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Select
+            aria-label="Which calls"
+            value={show}
+            onChange={(e) => {
+              setShow(e.target.value as "all" | "failed")
+              setPage(1)
+            }}
+            className="w-44"
+          >
+            <option value="all">All calls</option>
+            <option value="failed">Failed only</option>
+          </Select>
+          <span className="text-xs text-muted-foreground">
+            {meta ? `${meta.total} call${meta.total === 1 ? "" : "s"}` : ""}
+          </span>
+        </div>
+        {error && (
+          <Notice tone="danger" title="Couldn't load the log">
+            {error}
+          </Notice>
+        )}
+        {shown === null && !error ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="size-5 animate-spin text-primary" />
+          </div>
+        ) : shown && shown.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            No calls logged.
+          </p>
+        ) : (
+          <ul className="max-h-[55vh] divide-y overflow-y-auto rounded-lg border text-sm">
+            {shown?.map((c) => (
+              <li key={c.id} className="space-y-0.5 px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <Badge tone={c.ok ? "success" : "danger"}>
+                    {c.status ?? "No answer"}
+                  </Badge>
+                  <span className="font-mono text-xs">{c.method}</span>
+                  <span
+                    className="min-w-0 flex-1 truncate font-mono text-xs"
+                    title={`${c.host}${c.path}`}
+                  >
+                    {c.path}
+                  </span>
+                  <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                    {c.duration_ms !== null ? `${c.duration_ms} ms · ` : ""}
+                    {timeAgo(c.created_at)}
+                  </span>
+                </div>
+                {c.error && (
+                  <p className="text-xs break-words text-destructive">
+                    {c.error}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {meta && meta.last_page > 1 && (
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+            >
+              Newer
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= meta.last_page}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Older
+            </Button>
           </div>
         )}
       </div>

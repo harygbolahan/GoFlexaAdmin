@@ -503,3 +503,35 @@ export function presetService(input: {
     })),
   }
 }
+
+/* --------------------------------- Airtime --------------------------------- */
+
+/** GET /admin/data/airtime: the airtime overview. */
+export interface AirtimeOverview {
+  available: boolean
+  /** Why it can't sell: disabled, no_fx_rate, no_provider, provider_off, keys_missing, no_airtime_endpoint. */
+  reason: string | null
+  min: number
+  max: number
+  cost_pct: string
+  provider: {
+    id: number
+    slug: string
+    label: string
+    is_enabled: boolean
+  } | null
+  sample_ngn: number
+  networks: {
+    id: number
+    name: string
+    code: string
+    is_active: boolean
+    service_key: string
+    provider_network_id: string | null
+    end_user_price: ApiMoney | null
+    overrides: RowOverride[]
+  }[]
+}
+
+export const getAirtimeOverview = (signal?: AbortSignal) =>
+  api<AirtimeOverview>("/admin/data/airtime", { signal })

@@ -1,11 +1,6 @@
 import * as React from "react"
 import { Link, useParams } from "react-router-dom"
-import {
-  CheckCheck,
-  Loader2,
-  RefreshCw,
-  RotateCcw,
-} from "lucide-react"
+import { CheckCheck, Loader2, RefreshCw, RotateCcw } from "lucide-react"
 import { useAuth } from "@/auth/auth"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/kit"
@@ -88,7 +83,10 @@ export function OrderDetailPage() {
     return () => window.clearInterval(id)
   }, [open, reload])
 
-  if (error instanceof ApiError && (error.status === 404 || error.status === 422))
+  if (
+    error instanceof ApiError &&
+    (error.status === 404 || error.status === 422)
+  )
     return <NotFoundPage />
   if (!order || order.uuid !== uuid) {
     return error ? (
@@ -257,8 +255,18 @@ function OrderDetail({
           <SectionCard title="Identifiers">
             <DetailList
               items={[
-                ["Order number", <Mono key="n" copy>{number}</Mono>],
-                ["Order UUID", <Mono key="u" copy>{order.uuid}</Mono>],
+                [
+                  "Order number",
+                  <Mono key="n" copy>
+                    {number}
+                  </Mono>,
+                ],
+                [
+                  "Order UUID",
+                  <Mono key="u" copy>
+                    {order.uuid}
+                  </Mono>,
+                ],
                 [
                   "Purchase entry",
                   order.purchase_reference ? (
@@ -310,7 +318,9 @@ function OrderDetail({
             onChange(next)
             toast.success(
               "Order refunded",
-              next.refunded ? `${fmt(next.refunded)} back in the wallet.` : undefined
+              next.refunded
+                ? `${fmt(next.refunded)} back in the wallet.`
+                : undefined
             )
           } catch (err) {
             toast.error("Couldn't refund", errorMessage(err))
@@ -473,7 +483,10 @@ function PricingCard({ order }: { order: AdminOrderDetail }) {
             ? ([
                 [
                   "Cost in supplier currency",
-                  money(Number(p.cost ?? 0) * Number(p.quantity ?? 1), p.cost_currency),
+                  money(
+                    Number(p.cost ?? 0) * Number(p.quantity ?? 1),
+                    p.cost_currency
+                  ),
                 ],
                 ["FX rate", p.fx_rate ?? "—"],
               ] as [string, React.ReactNode][])
@@ -586,7 +599,8 @@ function Timeline({ events }: { events: OrderEvent[] }) {
           {events.map((e, i) => {
             const change = e.from_status !== e.to_status
             const last = i === events.length - 1
-            const data = e.data && Object.keys(e.data).length > 0 ? e.data : null
+            const data =
+              e.data && Object.keys(e.data).length > 0 ? e.data : null
             return (
               <li key={e.id} className="relative flex gap-3 pb-5 last:pb-0">
                 {!last && (
@@ -596,7 +610,9 @@ function Timeline({ events }: { events: OrderEvent[] }) {
                   className={cn(
                     "relative mt-1 shrink-0 rounded-full border-2 bg-card",
                     change ? "size-4" : "mx-[3px] mt-1.5 size-2.5",
-                    change && last ? "border-primary bg-primary" : "border-input"
+                    change && last
+                      ? "border-primary bg-primary"
+                      : "border-input"
                   )}
                 />
                 <div className="min-w-0 flex-1">
@@ -611,7 +627,9 @@ function Timeline({ events }: { events: OrderEvent[] }) {
                     </span>
                   </div>
                   {e.note && (
-                    <p className="mt-1 text-sm break-words">{noteText(e.note)}</p>
+                    <p className="mt-1 text-sm break-words">
+                      {noteText(e.note)}
+                    </p>
                   )}
                   {data && (
                     <details className="mt-1.5 text-xs">
@@ -633,7 +651,7 @@ function Timeline({ events }: { events: OrderEvent[] }) {
 
 /* ----------------------------- Complete dialog ----------------------------- */
 
-function CompleteDialog({
+export function CompleteDialog({
   order,
   open,
   onOpenChange,

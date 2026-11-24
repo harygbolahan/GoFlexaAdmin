@@ -31,9 +31,21 @@ export const ORDER_STATUSES: OrderStatus[] = [
 ]
 
 /** Filter presets that pick several statuses at once. */
-export const STATUS_GROUPS: { key: string; label: string; statuses: OrderStatus[] }[] = [
-  { key: "open", label: "Open (pending, active, review)", statuses: ["pending", "active", "needs_review"] },
-  { key: "problems", label: "Failed, cancelled or refunded", statuses: ["failed", "cancelled", "refunded"] },
+export const STATUS_GROUPS: {
+  key: string
+  label: string
+  statuses: OrderStatus[]
+}[] = [
+  {
+    key: "open",
+    label: "Open (pending, active, review)",
+    statuses: ["pending", "active", "needs_review"],
+  },
+  {
+    key: "problems",
+    label: "Failed, cancelled or refunded",
+    statuses: ["failed", "cancelled", "refunded"],
+  },
 ]
 
 export type OrderSort = "newest" | "oldest" | "total_high" | "total_low"
@@ -128,7 +140,12 @@ export interface NumberDetails {
   rental_days: number | null
   area_code: string | null
   carrier: string | null
-  messages: { code: string | null; text: string | null; received_at: string; source?: string }[]
+  messages: {
+    code: string | null
+    text: string | null
+    received_at: string
+    source?: string
+  }[]
   cancellable_from: string | null
   service_code?: string | null
   last_status_raw?: string | null
@@ -144,8 +161,16 @@ export interface BoostDetails {
   start_count: number | null
   remains: number | null
   panel_status: string | null
-  refill: { supported: boolean; available: boolean; last_requested_at: string | null }
-  cancel: { supported: boolean; available: boolean; requested_at: string | null }
+  refill: {
+    supported: boolean
+    available: boolean
+    last_requested_at: string | null
+  }
+  cancel: {
+    supported: boolean
+    available: boolean
+    requested_at: string | null
+  }
   panel_service_id?: string | number | null
   refill_id?: string | null
 }
@@ -179,7 +204,8 @@ export interface EsimDetails {
   provider_profile_status?: string | null
 }
 
-export type CredentialStatus = "delivered" | "reported" | "replaced" | "refunded"
+export type CredentialStatus =
+  "delivered" | "reported" | "replaced" | "refunded"
 
 export interface AccountDetails {
   listing: string | null
@@ -245,7 +271,10 @@ export interface EsimProfile {
 
 const order = (uuid: string) => `/admin/orders/${uuid}`
 
-export function listOrders(filters: OrderFilters, signal?: AbortSignal): Promise<Page<AdminOrder>> {
+export function listOrders(
+  filters: OrderFilters,
+  signal?: AbortSignal
+): Promise<Page<AdminOrder>> {
   return apiPage<AdminOrder>("/admin/orders", { query: { ...filters }, signal })
 }
 
@@ -258,14 +287,30 @@ export function recheckOrder(uuid: string) {
   return api<AdminOrderDetail>(`${order(uuid)}/recheck`, { method: "POST" })
 }
 
-export function refundOrder(uuid: string, reason: string) {
-  return api<AdminOrderDetail>(`${order(uuid)}/refund`, { method: "POST", body: { reason } })
+/** Queues a supplier check for up to 50 orders; finished ones come back in `skipped`. */
+export function bulkRecheck(uuids: string[]) {
+  return api<{ queued: string[]; skipped: { uuid: string; status: string }[] }>(
+    "/admin/orders/recheck",
+    { method: "POST", body: { uuids } }
+  )
 }
 
-export function completeOrder(uuid: string, reason: string, payload?: Record<string, unknown>) {
+export function refundOrder(uuid: string, reason: string) {
+  return api<AdminOrderDetail>(`${order(uuid)}/refund`, {
+    method: "POST",
+    body: { reason },
+  })
+}
+
+export function completeOrder(
+  uuid: string,
+  reason: string,
+  payload?: Record<string, unknown>
+) {
   return api<AdminOrderDetail>(`${order(uuid)}/complete`, {
     method: "POST",
-    body: payload && Object.keys(payload).length ? { reason, payload } : { reason },
+    body:
+      payload && Object.keys(payload).length ? { reason, payload } : { reason },
   })
 }
 
@@ -287,19 +332,26 @@ export function listProviders(signal?: AbortSignal) {
 /* --------------------------------- Helpers -------------------------------- */
 
 /** Ordered uuids share their leading characters, so the tail tells orders apart. */
-export const orderNumber = (uuid: string) => uuid.replace(/-/g, "").slice(-8).toUpperCase()
+export const orderNumber = (uuid: string) =>
+  uuid.replace(/-/g, "").slice(-8).toUpperCase()
 
 export const amount = (m: ApiMoney | null | undefined) => Number(m?.amount ?? 0)
 
 /** What the backend allows, so buttons can explain themselves. */
-export function orderActions(o: Pick<AdminOrder, "status" | "refund_entry_id">, isAdmin: boolean) {
+export function orderActions(
+  o: Pick<AdminOrder, "status" | "refund_entry_id">,
+  isAdmin: boolean
+) {
   const checkable = ["pending", "active", "needs_review"].includes(o.status)
   const refundable =
-    o.refund_entry_id === null && ["active", "needs_review", "failed", "cancelled"].includes(o.status)
+    o.refund_entry_id === null &&
+    ["active", "needs_review", "failed", "cancelled"].includes(o.status)
   const completable = ["active", "needs_review"].includes(o.status)
 
   return {
-    recheck: checkable ? null : "Only pending, active or in-review orders can be checked with the supplier.",
+    recheck: checkable
+      ? null
+      : "Only pending, active or in-review orders can be checked with the supplier.",
     refund: !isAdmin
       ? "Only admins can refund orders."
       : o.refund_entry_id !== null

@@ -99,6 +99,12 @@ export interface UserFilters {
   status?: UserStatus
   role?: UserRole
   trashed?: "with" | "only"
+  /** USD; users without a wallet count as 0. */
+  balance_below?: string
+  balance_above?: string
+  /** Signed in within this many days. */
+  active_within_days?: number
+  email_verified?: boolean
   sort?: UserSort
   page?: number
   per_page?: number

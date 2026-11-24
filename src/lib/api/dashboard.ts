@@ -55,6 +55,31 @@ export interface Dashboard {
     tickets_waiting: number
     replacements_open: number
   }
+  /** Latest orders, newest first (amounts for admins only). */
+  recent_orders: RecentOrder[]
+  recent_deposits: RecentDeposit[]
+  /** Admins only: what we hold for customers now. */
+  customer_balances?: { total: ApiMoney; funded_wallets: number }
+}
+
+export interface RecentOrder {
+  uuid: string
+  description: string
+  vertical: string
+  status: string
+  total_price?: ApiMoney
+  created_at: string | null
+  user: { id: number; username: string } | null
+}
+
+export interface RecentDeposit {
+  id: number
+  status: string
+  gateway: string
+  requested_amount?: ApiMoney
+  usd_credited?: ApiMoney | null
+  created_at: string | null
+  user: { id: number; username: string } | null
 }
 
 export function getDashboard(range: DashboardRange, signal?: AbortSignal) {

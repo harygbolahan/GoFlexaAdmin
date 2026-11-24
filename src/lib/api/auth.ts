@@ -41,8 +41,9 @@ export interface TwoFactorSetup {
 /** Shown in the session list on the backend; lets staff tell the admin panel apart. */
 const DEVICE_NAME = "admin-panel"
 
-export const isTwoFactorChallenge = (r: AuthToken | TwoFactorChallenge): r is TwoFactorChallenge =>
-  "requires_2fa" in r && r.requires_2fa === true
+export const isTwoFactorChallenge = (
+  r: AuthToken | TwoFactorChallenge
+): r is TwoFactorChallenge => "requires_2fa" in r && r.requires_2fa === true
 
 export const authApi = {
   /** `identifier` is an email or a username. */
@@ -64,8 +65,11 @@ export const authApi = {
   me: (token?: string) => api<ApiUser>("/auth/me", token ? { token } : {}),
 
   /** Name, phone and (once, when allowed) username. Email can't be changed here. */
-  updateProfile: (changes: { full_name?: string; phone?: string | null; username?: string }) =>
-    api<ApiUser>("/auth/me", { method: "PATCH", body: changes }),
+  updateProfile: (changes: {
+    full_name?: string
+    phone?: string | null
+    username?: string
+  }) => api<ApiUser>("/auth/me", { method: "PATCH", body: changes }),
 
   /** `all` signs out every device. Pass `token` to revoke one that isn't stored. */
   logout: (opts: { all?: boolean; token?: string } = {}) =>
@@ -76,9 +80,18 @@ export const authApi = {
     }),
 
   forgotPassword: (email: string) =>
-    api<{ message: string }>("/auth/password/forgot", { method: "POST", body: { email }, token: false }),
+    api<{ message: string }>("/auth/password/forgot", {
+      method: "POST",
+      body: { email },
+      token: false,
+    }),
 
-  resetPassword: (email: string, code: string, password: string, password_confirmation: string) =>
+  resetPassword: (
+    email: string,
+    code: string,
+    password: string,
+    password_confirmation: string
+  ) =>
     api<unknown>("/auth/password/reset", {
       method: "POST",
       body: { email, code, password, password_confirmation },
@@ -86,7 +99,11 @@ export const authApi = {
     }),
 
   /** Signs out every other device. */
-  changePassword: (current_password: string, password: string, password_confirmation: string) =>
+  changePassword: (
+    current_password: string,
+    password: string,
+    password_confirmation: string
+  ) =>
     api<unknown>("/auth/password", {
       method: "POST",
       body: { current_password, password, password_confirmation },
@@ -94,21 +111,34 @@ export const authApi = {
 
   /** Step 1: a new secret (not active until confirmed). */
   setupTwoFactor: (password: string) =>
-    api<TwoFactorSetup>("/auth/2fa/setup", { method: "POST", body: { password } }),
+    api<TwoFactorSetup>("/auth/2fa/setup", {
+      method: "POST",
+      body: { password },
+    }),
 
   /** Step 2: turns 2FA on; the recovery codes are shown once. */
   confirmTwoFactor: (code: string) =>
-    api<{ enabled: true; recovery_codes: string[] }>("/auth/2fa/confirm", { method: "POST", body: { code } }),
+    api<{ enabled: true; recovery_codes: string[] }>("/auth/2fa/confirm", {
+      method: "POST",
+      body: { code },
+    }),
 
   disableTwoFactor: (password: string, code: string) =>
-    api<{ enabled: false }>("/auth/2fa/disable", { method: "POST", body: { password, code } }),
+    api<{ enabled: false }>("/auth/2fa/disable", {
+      method: "POST",
+      body: { password, code },
+    }),
 
   regenerateRecoveryCodes: (password: string) =>
-    api<{ recovery_codes: string[] }>("/auth/2fa/recovery-codes", { method: "POST", body: { password } }),
+    api<{ recovery_codes: string[] }>("/auth/2fa/recovery-codes", {
+      method: "POST",
+      body: { password },
+    }),
 
   /**
    * A cheap staff-level call: answers 403 TWO_FACTOR_REQUIRED when staff 2FA is
    * enforced and this account hasn't turned it on.
    */
-  probeAdminAccess: () => api<unknown>("/admin/users", { query: { per_page: 1 } }),
+  probeAdminAccess: () =>
+    api<unknown>("/admin/users", { query: { per_page: 1 } }),
 }

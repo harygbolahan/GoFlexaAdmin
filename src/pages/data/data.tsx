@@ -81,10 +81,12 @@ import { dataSize, money, num, timeAgo, usd, usd4 } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
-const SUBNAV = [
+export const SUBNAV = [
   { to: "/data/plans", label: "Plans" },
+  { to: "/data/airtime", label: "Airtime" },
   { to: "/data/networks", label: "Networks" },
   { to: "/data/mappings", label: "Supplier mappings" },
+  { to: "/data/endpoints", label: "VTU endpoints" },
 ]
 
 const PER_PAGE = 100

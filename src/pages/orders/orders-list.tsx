@@ -1,18 +1,45 @@
 import * as React from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Download, Eye, Loader2, X } from "lucide-react"
+import {
+  CheckCheck,
+  Copy,
+  Download,
+  Eye,
+  Loader2,
+  MoreHorizontal,
+  RefreshCw,
+  RotateCcw,
+  X,
+} from "lucide-react"
 import { useAuth } from "@/auth/auth"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Select } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
-import { CopyButton, Notice, PageHeader } from "@/components/ui/page"
+import {
+  DropdownMenu,
+  MenuItem,
+  MenuSeparator,
+  Select,
+} from "@/components/ui/kit"
+import { ReasonDialog } from "@/components/ui/reason-dialog"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
+import { Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
 import { humanize, VERTICALS, verticalLabel } from "@/data/common"
 import { errorMessage, type PageMeta } from "@/lib/api/client"
 import {
   amount,
+  bulkRecheck,
+  getOrder,
+  orderActions,
+  recheckOrder,
+  refundOrder,
+  type AdminOrderDetail,
   listOrders,
   listProviders,
   ORDER_STATUSES,
@@ -24,11 +51,11 @@ import {
   type OrderVertical,
   type ProviderOption,
 } from "@/lib/api/orders"
-import { usePageTitle } from "@/lib/hooks"
+import { useCopy, usePageTitle } from "@/lib/hooks"
+import { CompleteDialog } from "@/pages/orders/order-detail"
 import { dateTime, money, num, usd4 } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-const PER_PAGE = 25
 const EXPORT_PAGE = 100
 const EXPORT_CAP = 5000
 
@@ -61,6 +88,7 @@ const dateTimeWithYear = (iso: string) =>
 
 export function OrdersListPage() {
   usePageTitle("Orders")
+  const [perPage, setPerPage] = usePerPage()
   const { isAdmin } = useAuth()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
@@ -79,6 +107,16 @@ export function OrdersListPage() {
   const [settledKey, setSettledKey] = React.useState<string | null>(null)
   const [providers, setProviders] = React.useState<ProviderOption[]>([])
   const [exporting, setExporting] = React.useState(false)
+  const [reloadTick, setReloadTick] = React.useState(0)
+  const [selected, setSelected] = React.useState<Set<string | number>>(
+    new Set()
+  )
+  const [rechecking, setRechecking] = React.useState(false)
+  const [refunding, setRefunding] = React.useState<AdminOrder | null>(null)
+  const [completing, setCompleting] = React.useState<AdminOrderDetail | null>(
+    null
+  )
+  const reload = React.useCallback(() => setReloadTick((t) => t + 1), [])
 
   // The header search box navigates here with ?q=, so follow outside changes.
   const [lastQ, setLastQ] = React.useState(q)
@@ -129,14 +167,17 @@ export function OrdersListPage() {
       isAdmin && provider !== "all" ? Number(provider) || undefined : undefined,
     sort: sort === "newest" ? undefined : sort,
     page,
-    per_page: PER_PAGE,
+    per_page: perPage,
   }
-  const requestKey = JSON.stringify(filters)
+  const requestKey = JSON.stringify({ ...filters, reload: reloadTick })
   const loading = settledKey !== requestKey
 
   React.useEffect(() => {
     const ctrl = new AbortController()
-    const query = JSON.parse(requestKey) as OrderFilters
+    const { reload: _reload, ...query } = JSON.parse(
+      requestKey
+    ) as OrderFilters & { reload: number }
+    void _reload
     listOrders(query, ctrl.signal)
       .then((res) => {
         setRows(res.data)
@@ -154,6 +195,53 @@ export function OrdersListPage() {
   const visibleProviders = providers.filter(
     (p) => vertical === "all" || p.vertical === vertical
   )
+
+  const recheckSelected = async () => {
+    const uuids = [...selected].map(String)
+    if (uuids.length > 50) {
+      toast.warning("Too many at once", "Recheck up to 50 orders at a time.")
+      return
+    }
+    setRechecking(true)
+    try {
+      const res = await bulkRecheck(uuids)
+      toast.success(
+        `${num(res.queued.length)} check${res.queued.length === 1 ? "" : "s"} queued`,
+        res.skipped.length
+          ? `${num(res.skipped.length)} skipped: already finished.`
+          : "The suppliers are being asked now."
+      )
+      setSelected(new Set())
+      window.setTimeout(reload, 4000)
+    } catch (err) {
+      toast.error("Couldn't recheck", errorMessage(err))
+    } finally {
+      setRechecking(false)
+    }
+  }
+
+  const quick = {
+    recheck: async (o: AdminOrder) => {
+      try {
+        await recheckOrder(o.uuid)
+        toast.success(
+          `Check queued for #${orderNumber(o.uuid)}`,
+          "The list refreshes in a moment."
+        )
+        window.setTimeout(reload, 4000)
+      } catch (err) {
+        toast.error("Couldn't recheck", errorMessage(err))
+      }
+    },
+    complete: async (o: AdminOrder) => {
+      try {
+        setCompleting(await getOrder(o.uuid))
+      } catch (err) {
+        toast.error("Couldn't open the order", errorMessage(err))
+      }
+    },
+    refund: (o: AdminOrder) => setRefunding(o),
+  }
 
   const exportCsv = async () => {
     setExporting(true)
@@ -207,7 +295,9 @@ export function OrdersListPage() {
           o.quantity,
           o.total_price.amount,
           o.refunded?.amount ?? "",
-          ...(isAdmin ? [o.cost_usd?.amount ?? "", o.margin?.amount ?? ""] : []),
+          ...(isAdmin
+            ? [o.cost_usd?.amount ?? "", o.margin?.amount ?? ""]
+            : []),
           o.total_price.currency,
           o.status,
           o.created_at,
@@ -349,6 +439,7 @@ export function OrdersListPage() {
         rows={rows}
         columns={columns}
         getKey={(o) => o.uuid}
+        rowHref={(o) => `/orders/${o.uuid}`}
         minWidth={isAdmin ? 1080 : 980}
         caption="Orders"
         empty={{
@@ -361,9 +452,13 @@ export function OrdersListPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p), "1"),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1", "1")
+          },
           sort: sort === "newest" ? null : sort,
           onSortChange: (s) => setParam("sort", s ?? "newest", "newest"),
         }}
@@ -419,7 +514,9 @@ export function OrdersListPage() {
                   {visibleProviders.map((p) => (
                     <option key={p.id} value={String(p.id)}>
                       {p.slug}
-                      {vertical === "all" ? ` (${verticalLabel(p.vertical)})` : ""}
+                      {vertical === "all"
+                        ? ` (${verticalLabel(p.vertical)})`
+                        : ""}
                     </option>
                   ))}
                 </Select>
@@ -457,10 +554,141 @@ export function OrdersListPage() {
             </div>
           </>
         }
-        actions={(o) => <RowActions order={o} />}
-        mobileCard={(o) => <OrderCard order={o} isAdmin={isAdmin} />}
+        actions={(o) => (
+          <RowActions order={o} isAdmin={isAdmin} quick={quick} />
+        )}
+        mobileCard={(o) => (
+          <OrderCard order={o} isAdmin={isAdmin} quick={quick} />
+        )}
+        selection={{
+          selected,
+          onChange: setSelected,
+          bar: (count) => (
+            <Button
+              size="sm"
+              onClick={recheckSelected}
+              disabled={rechecking || count > 50}
+            >
+              {rechecking ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <RefreshCw />
+              )}
+              Recheck {num(count)} with suppliers
+            </Button>
+          ),
+        }}
       />
+
+      {refunding && (
+        <ReasonDialog
+          open
+          onOpenChange={(o) => !o && setRefunding(null)}
+          title={`Refund order #${orderNumber(refunding.uuid)}?`}
+          description={
+            <>
+              {money(
+                amount(refunding.total_price) - amount(refunding.refunded),
+                refunding.total_price.currency
+              )}{" "}
+              goes back to the customer's wallet.
+              {refunding.status === "active" &&
+                " The order is cancelled first, with your reason standing in for the supplier's confirmation."}{" "}
+              This can't be undone.
+            </>
+          }
+          confirmLabel="Refund order"
+          tone="danger"
+          onSubmit={async (reason) => {
+            try {
+              const next = await refundOrder(refunding.uuid, reason)
+              toast.success(
+                "Order refunded",
+                next.refunded
+                  ? `${fmt(next.refunded)} back in the wallet.`
+                  : undefined
+              )
+              reload()
+            } catch (err) {
+              toast.error("Couldn't refund", errorMessage(err))
+              throw err
+            }
+          }}
+        />
+      )}
+      {completing && (
+        <CompleteDialog
+          order={completing}
+          open
+          onOpenChange={(o) => !o && setCompleting(null)}
+          onDone={() => {
+            setCompleting(null)
+            reload()
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+interface QuickActions {
+  recheck: (o: AdminOrder) => void
+  complete: (o: AdminOrder) => void
+  refund: (o: AdminOrder) => void
+}
+
+/** The ⋯ menu: the order page's actions without opening it. */
+function OrderMenu({
+  order,
+  isAdmin,
+  quick,
+}: {
+  order: AdminOrder
+  isAdmin: boolean
+  quick: QuickActions
+}) {
+  const copy = useCopy()
+  const blocked = orderActions(order, isAdmin)
+  return (
+    <DropdownMenu
+      triggerLabel={`Actions for order ${orderNumber(order.uuid)}`}
+      triggerClassName={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+      trigger={<MoreHorizontal />}
+    >
+      <MenuItem
+        icon={RefreshCw}
+        disabled={blocked.recheck !== null}
+        title={blocked.recheck ?? undefined}
+        onClick={() => quick.recheck(order)}
+      >
+        Recheck with supplier
+      </MenuItem>
+      {isAdmin && (
+        <>
+          <MenuItem
+            icon={CheckCheck}
+            disabled={blocked.complete !== null}
+            title={blocked.complete ?? undefined}
+            onClick={() => quick.complete(order)}
+          >
+            Mark complete…
+          </MenuItem>
+          <MenuItem
+            icon={RotateCcw}
+            danger
+            disabled={blocked.refund !== null}
+            title={blocked.refund ?? undefined}
+            onClick={() => quick.refund(order)}
+          >
+            Refund…
+          </MenuItem>
+        </>
+      )}
+      <MenuSeparator />
+      <MenuItem icon={Copy} onClick={() => copy(order.uuid, "Order ID copied")}>
+        Copy order ID
+      </MenuItem>
+    </DropdownMenu>
   )
 }
 
@@ -483,9 +711,13 @@ function Margin({ order }: { order: AdminOrder }) {
 
 function RowActions({
   order,
+  isAdmin,
+  quick,
   stretch = false,
 }: {
   order: AdminOrder
+  isAdmin: boolean
+  quick: QuickActions
   stretch?: boolean
 }) {
   return (
@@ -505,17 +737,28 @@ function RowActions({
       >
         <Eye /> View
       </Link>
-      <CopyButton text={order.uuid} label="Order ID copied" />
+      <OrderMenu order={order} isAdmin={isAdmin} quick={quick} />
     </div>
   )
 }
 
 /** An order as a card, for phones. */
-function OrderCard({ order, isAdmin }: { order: AdminOrder; isAdmin: boolean }) {
+function OrderCard({
+  order,
+  isAdmin,
+  quick,
+}: {
+  order: AdminOrder
+  isAdmin: boolean
+  quick: QuickActions
+}) {
   const facts: [string, React.ReactNode][] = [
     ["Total", fmt(order.total_price)],
     ...(isAdmin
-      ? ([["Margin", <Margin key="m" order={order} />]] as [string, React.ReactNode][])
+      ? ([["Margin", <Margin key="m" order={order} />]] as [
+          string,
+          React.ReactNode,
+        ][])
       : []),
     ["Service", verticalLabel(order.vertical)],
     ["Server", order.server],
@@ -549,7 +792,7 @@ function OrderCard({ order, isAdmin }: { order: AdminOrder; isAdmin: boolean }) 
           </div>
         ))}
       </dl>
-      <RowActions order={order} stretch />
+      <RowActions order={order} isAdmin={isAdmin} quick={quick} stretch />
     </div>
   )
 }

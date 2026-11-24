@@ -6,7 +6,6 @@ import {
   LogOut,
   Menu as MenuIcon,
   Moon,
-  Search,
   ScrollText,
   ShieldCheck,
   Sun,
@@ -28,6 +27,7 @@ import { Badge } from "@/components/ui/kit"
 import { Avatar } from "@/components/ui/page"
 import { useAuth } from "@/auth/auth"
 import { isNavActive, NAV_GROUPS } from "@/components/layout/nav"
+import { QuickSearch } from "@/components/layout/quick-search"
 import { errorMessage } from "@/lib/api/client"
 import {
   announceNotificationsChange,
@@ -192,27 +192,6 @@ export function AdminLayout() {
 /* -------------------------------- Topbar ---------------------------------- */
 
 function Topbar({ onMenu }: { onMenu: () => void }) {
-  const navigate = useNavigate()
-  const [query, setQuery] = React.useState("")
-  const inputRef = React.useRef<HTMLInputElement>(null)
-
-  // "/" focuses search, like most admin consoles.
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement
-      if (
-        e.key === "/" &&
-        !/input|textarea|select/i.test(el.tagName) &&
-        !el.isContentEditable
-      ) {
-        e.preventDefault()
-        inputRef.current?.focus()
-      }
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
-
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur-md sm:px-6">
       <Button
@@ -225,28 +204,7 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         <MenuIcon />
       </Button>
 
-      <form
-        role="search"
-        className="relative max-w-md flex-1"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const q = query.trim()
-          navigate(q ? `/orders?q=${encodeURIComponent(q)}` : "/orders")
-        }}
-      >
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search orders, customers…"
-          aria-label="Search orders and customers"
-          className="h-10 w-full rounded-full border border-input bg-card pr-10 pl-9 text-sm transition-colors outline-none placeholder:text-muted-foreground/70 focus:border-ring focus:ring-3 focus:ring-ring/25"
-        />
-        <kbd className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 rounded border bg-muted px-1.5 text-[11px] text-muted-foreground sm:block">
-          /
-        </kbd>
-      </form>
+      <QuickSearch />
 
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
@@ -362,7 +320,9 @@ function NotificationsMenu() {
                   )}
                 />
                 <div className="min-w-0">
-                  <p className="text-[13px] leading-5 font-semibold">{n.title}</p>
+                  <p className="text-[13px] leading-5 font-semibold">
+                    {n.title}
+                  </p>
                   <p className="line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">
                     {n.body}
                   </p>

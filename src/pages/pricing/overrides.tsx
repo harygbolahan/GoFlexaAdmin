@@ -10,7 +10,7 @@ import {
   Select,
   Switch,
 } from "@/components/ui/kit"
-import { DataTable, type Column } from "@/components/ui/data-table"
+import { DataTable, type Column, usePerPage } from "@/components/ui/data-table"
 import { useConfirm } from "@/components/ui/modal"
 import { Notice, PageHeader, SubNav } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
@@ -35,10 +35,9 @@ import {
 } from "@/components/pricing/override-dialog"
 import { PRICING_SUBNAV, markupText } from "./shared"
 
-const PER_PAGE = 50
-
 export function OverridesPage() {
   usePageTitle("Service overrides")
+  const [perPage, setPerPage] = usePerPage()
   const toast = useToast()
   const confirm = useConfirm()
 
@@ -88,7 +87,7 @@ export function OverridesPage() {
         tier: tier || undefined,
         is_active: active === "" ? undefined : active === "on",
         page,
-        per_page: PER_PAGE,
+        per_page: perPage,
       },
       ctrl.signal
     )
@@ -100,7 +99,7 @@ export function OverridesPage() {
       .catch((err) => !ctrl.signal.aborted && setError(err))
       .finally(() => !ctrl.signal.aborted && setLoadedKey(key))
     return () => ctrl.abort()
-  }, [vertical, tier, active, page, version, serviceKey])
+  }, [vertical, tier, active, page, version, serviceKey, perPage])
 
   const filter =
     <T,>(set: (v: T) => void) =>
@@ -337,9 +336,13 @@ export function OverridesPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: setPage,
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setPage(1)
+          },
         }}
         empty={{
           title:

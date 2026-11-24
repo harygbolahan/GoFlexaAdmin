@@ -103,14 +103,17 @@ const TONES: Record<string, NotificationTone> = {
 export const notificationTone = (n: StaffNotification): NotificationTone =>
   TONES[n.event] ?? "info"
 
-const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : null)
+const str = (v: unknown) =>
+  typeof v === "string" || typeof v === "number" ? String(v) : null
 
 /** Where clicking the notification goes, from its event and data. */
 export function notificationLink(n: StaffNotification): string | undefined {
   const d = n.data
   switch (n.event) {
     case "order_needs_review":
-      return str(d.order) ? `/orders/${str(d.order)}` : "/orders?status=needs_review"
+      return str(d.order)
+        ? `/orders/${str(d.order)}`
+        : "/orders?status=needs_review"
     case "supplier_balance_low":
       return "/providers"
     case "deposit_needs_review":

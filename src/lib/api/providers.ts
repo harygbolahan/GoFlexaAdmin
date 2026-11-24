@@ -1,4 +1,4 @@
-import { api } from "./client"
+import { api, apiPage, type Page } from "./client"
 import type { SupplierBalance } from "./dashboard"
 import type { OrderVertical } from "./orders"
 
@@ -27,8 +27,49 @@ export interface AdminProvider {
   supports_plan_sync?: boolean
   /** Adapter bookkeeping, e.g. plans_synced_at / packages_synced_at. */
   meta?: Record<string, unknown> | null
+  /** Calls to this supplier in the last 24 hours, and how many got no 2xx answer. */
+  calls_24h?: number
+  failed_calls_24h?: number
+  last_call_at?: string | null
   updated_at: string | null
 }
+
+/** One row of a supplier's call log (never the query string or body). */
+export interface SupplierCall {
+  id: number
+  method: string
+  host: string
+  path: string
+  /** null: the supplier never answered (timeout, DNS, refused). */
+  status: number | null
+  duration_ms: number | null
+  ok: boolean
+  error: string | null
+  created_at: string
+}
+
+export const listSupplierCalls = (
+  id: number,
+  query: { show?: "all" | "failed"; page?: number; per_page?: number },
+  signal?: AbortSignal
+) =>
+  apiPage<SupplierCall>(`/admin/providers/${id}/calls`, {
+    query,
+    signal,
+  }) as Promise<
+    Page<SupplierCall> & {
+      meta: Page<SupplierCall>["meta"] & {
+        logging?: boolean
+        keep_days?: number
+      }
+    }
+  >
+
+/** Drops cached prices, stock checks, the balance reading and login tokens. */
+export const clearSupplierCache = (id: number) =>
+  api<{ cleared: string[] }>(`/admin/providers/${id}/clear-cache`, {
+    method: "POST",
+  })
 
 export const listAdminProviders = (signal?: AbortSignal) =>
   api<AdminProvider[]>("/admin/providers", { signal })

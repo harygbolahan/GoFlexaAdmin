@@ -12,9 +12,20 @@ import {
 } from "lucide-react"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { DropdownMenu, MenuItem, MenuSeparator, Textarea } from "@/components/ui/kit"
+import {
+  DropdownMenu,
+  MenuItem,
+  MenuSeparator,
+  Textarea,
+} from "@/components/ui/kit"
 import { useConfirm } from "@/components/ui/modal"
-import { Avatar, DetailList, Notice, PageHeader, SectionCard } from "@/components/ui/page"
+import {
+  Avatar,
+  DetailList,
+  Notice,
+  PageHeader,
+  SectionCard,
+} from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
 import { ApiError, errorMessage } from "@/lib/api/client"
@@ -35,7 +46,11 @@ import {
   type TicketMessage,
 } from "@/lib/api/support"
 import { NotFoundPage } from "@/pages/errors"
-import { since, TicketStatusBadge, useCategoryLabel } from "@/pages/support/tickets"
+import {
+  since,
+  TicketStatusBadge,
+  useCategoryLabel,
+} from "@/pages/support/tickets"
 import { useStaff } from "@/pages/support/staff"
 import { dateTime, fullDateTime, money } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
@@ -75,7 +90,11 @@ export function TicketDetailPage() {
     return error ? (
       <Notice tone="danger" title="Couldn't load this ticket">
         {errorMessage(error)}{" "}
-        <button type="button" onClick={reload} className="font-medium text-primary hover:underline">
+        <button
+          type="button"
+          onClick={reload}
+          className="font-medium text-primary hover:underline"
+        >
           Try again
         </button>
       </Notice>
@@ -117,7 +136,9 @@ function TicketDetail({
       update(next)
       toast.success(
         id === null ? "Ticket unassigned" : "Ticket assigned",
-        next.assigned_to ? `Now with ${next.assigned_to.full_name || `@${next.assigned_to.username}`}.` : undefined
+        next.assigned_to
+          ? `Now with ${next.assigned_to.full_name || `@${next.assigned_to.username}`}.`
+          : undefined
       )
     } catch (err) {
       toast.error("Couldn't assign", errorMessage(err))
@@ -173,16 +194,28 @@ function TicketDetail({
                 </>
               )}
               {(staff ?? [])
-                .filter((s) => s.id !== me?.id && s.id !== ticket.assigned_to?.id)
+                .filter(
+                  (s) => s.id !== me?.id && s.id !== ticket.assigned_to?.id
+                )
                 .map((s) => (
-                  <MenuItem key={s.id} icon={UserCheck} onClick={() => assign(s.id)}>
+                  <MenuItem
+                    key={s.id}
+                    icon={UserCheck}
+                    onClick={() => assign(s.id)}
+                  >
                     {s.name}
-                    <span className="ml-1 text-xs text-muted-foreground capitalize">{s.role}</span>
+                    <span className="ml-1 text-xs text-muted-foreground capitalize">
+                      {s.role}
+                    </span>
                   </MenuItem>
                 ))}
               {staff === null && <MenuItem disabled>Loading staff…</MenuItem>}
               <MenuSeparator />
-              <MenuItem icon={UserX} disabled={!ticket.assigned_to} onClick={() => assign(null)}>
+              <MenuItem
+                icon={UserX}
+                disabled={!ticket.assigned_to}
+                onClick={() => assign(null)}
+              >
                 Unassign
               </MenuItem>
             </DropdownMenu>
@@ -195,20 +228,27 @@ function TicketDetail({
 
       {ticket.status === "awaiting_user" && (
         <Notice title="Waiting on the customer">
-          If they don't reply, the ticket closes on its own after the
-          auto-close period set in Settings → Support.
+          If they don't reply, the ticket closes on its own after the auto-close
+          period set in Settings → Support.
         </Notice>
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="min-w-0 space-y-4 lg:col-span-2">
-          <SectionCard title="Conversation" description={`${messages.length} message${messages.length === 1 ? "" : "s"}, oldest first.`}>
+          <SectionCard
+            title="Conversation"
+            description={`${messages.length} message${messages.length === 1 ? "" : "s"}, oldest first.`}
+          >
             {messages.length === 0 ? (
               <p className="text-sm text-muted-foreground">No messages.</p>
             ) : (
               <ol className="space-y-5">
                 {messages.map((m) => (
-                  <MessageItem key={m.id} message={m} customer={ticket.user.full_name || ticket.user.username} />
+                  <MessageItem
+                    key={m.id}
+                    message={m}
+                    customer={ticket.user.full_name || ticket.user.username}
+                  />
                 ))}
               </ol>
             )}
@@ -217,8 +257,8 @@ function TicketDetail({
           {closed ? (
             <SectionCard title="Ticket closed">
               <p className="text-sm text-muted-foreground">
-                Closed {ticket.closed_at ? fullDateTime(ticket.closed_at) : ""}. The
-                customer can open a new ticket if they need more help.
+                Closed {ticket.closed_at ? fullDateTime(ticket.closed_at) : ""}.
+                The customer can open a new ticket if they need more help.
               </p>
             </SectionCard>
           ) : (
@@ -238,10 +278,16 @@ function TicketDetail({
             <div className="space-y-3">
               <CustomerCell user={ticket.user} userId={ticket.user.id} />
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium">
-                <Link to={`/users/${ticket.user.id}/orders`} className="text-primary hover:underline">
+                <Link
+                  to={`/users/${ticket.user.id}/orders`}
+                  className="text-primary hover:underline"
+                >
                   Orders
                 </Link>
-                <Link to={`/users/${ticket.user.id}/wallet`} className="text-primary hover:underline">
+                <Link
+                  to={`/users/${ticket.user.id}/wallet`}
+                  className="text-primary hover:underline"
+                >
                   Wallet
                 </Link>
                 <Link
@@ -264,7 +310,10 @@ function TicketDetail({
                 ["Assigned to", assigneeName ?? "Unassigned"],
                 ["Opened", fullDateTime(ticket.created_at)],
                 ["Last reply", since(ticket.last_reply_at)],
-                ["Closed", ticket.closed_at ? fullDateTime(ticket.closed_at) : "—"],
+                [
+                  "Closed",
+                  ticket.closed_at ? fullDateTime(ticket.closed_at) : "—",
+                ],
                 ["Ticket number", `#${number}`],
               ]}
             />
@@ -277,7 +326,13 @@ function TicketDetail({
 
 /* ------------------------------ Conversation ------------------------------- */
 
-function MessageItem({ message: m, customer }: { message: TicketMessage; customer: string }) {
+function MessageItem({
+  message: m,
+  customer,
+}: {
+  message: TicketMessage
+  customer: string
+}) {
   const name = m.is_staff ? (m.author ?? "Staff") : customer
   return (
     <li className={cn("flex gap-3", m.is_staff && "flex-row-reverse")}>
@@ -285,27 +340,44 @@ function MessageItem({ message: m, customer }: { message: TicketMessage; custome
         name={name}
         className={cn(
           "size-8 text-[11px]",
-          m.is_staff && "bg-primary text-primary-foreground dark:bg-primary dark:text-primary-foreground"
+          m.is_staff &&
+            "bg-primary text-primary-foreground dark:bg-primary dark:text-primary-foreground"
         )}
       />
-      <div className={cn("flex max-w-[85%] min-w-0 flex-col", m.is_staff && "items-end")}>
+      <div
+        className={cn(
+          "flex max-w-[85%] min-w-0 flex-col",
+          m.is_staff && "items-end"
+        )}
+      >
         <p className="text-xs text-muted-foreground">
-          <span className="font-semibold text-foreground">{m.is_staff ? `@${name} (staff)` : name}</span>
+          <span className="font-semibold text-foreground">
+            {m.is_staff ? `@${name} (staff)` : name}
+          </span>
           {" · "}
-          <span title={fullDateTime(m.created_at)}>{dateTime(m.created_at)}</span>
+          <span title={fullDateTime(m.created_at)}>
+            {dateTime(m.created_at)}
+          </span>
         </p>
         {m.body && (
           <div
             className={cn(
               "mt-1 rounded-2xl px-4 py-2.5 text-left text-sm leading-5 break-words whitespace-pre-wrap",
-              m.is_staff ? "rounded-tr-sm bg-primary/10" : "rounded-tl-sm bg-muted"
+              m.is_staff
+                ? "rounded-tr-sm bg-primary/10"
+                : "rounded-tl-sm bg-muted"
             )}
           >
             {m.body}
           </div>
         )}
         {m.attachments.length > 0 && (
-          <ul className={cn("mt-2 flex flex-wrap gap-2", m.is_staff && "justify-end")}>
+          <ul
+            className={cn(
+              "mt-2 flex flex-wrap gap-2",
+              m.is_staff && "justify-end"
+            )}
+          >
             {m.attachments.map((a, i) => (
               <AttachmentItem key={`${a.name}-${i}`} file={a} />
             ))}
@@ -328,7 +400,12 @@ function AttachmentItem({ file }: { file: TicketAttachment }) {
         title={`${file.name} (${formatBytes(file.size)})`}
       >
         {image ? (
-          <img src={file.url} alt={file.name} loading="lazy" className="h-28 w-40 object-cover" />
+          <img
+            src={file.url}
+            alt={file.name}
+            loading="lazy"
+            className="h-28 w-40 object-cover"
+          />
         ) : (
           <span className="flex h-16 w-40 items-center justify-center bg-muted text-muted-foreground">
             <FileText className="size-6" />
@@ -336,7 +413,9 @@ function AttachmentItem({ file }: { file: TicketAttachment }) {
         )}
         <span className="flex max-w-40 items-center gap-1 px-2 py-1.5">
           <span className="truncate group-hover:text-primary">{file.name}</span>
-          <span className="shrink-0 text-muted-foreground">{formatBytes(file.size)}</span>
+          <span className="shrink-0 text-muted-foreground">
+            {formatBytes(file.size)}
+          </span>
         </span>
       </a>
     </li>
@@ -369,7 +448,10 @@ function ReplyBox({
     const next = [...files]
     for (const file of Array.from(list ?? [])) {
       if (!ATTACH_ALLOWED.test(file.name)) {
-        toast.error("File not allowed", `${file.name}: only JPG, PNG, WebP and PDF.`)
+        toast.error(
+          "File not allowed",
+          `${file.name}: only JPG, PNG, WebP and PDF.`
+        )
       } else if (file.size > maxMb * 1024 * 1024) {
         toast.error("File too large", `${file.name} is over ${maxMb} MB.`)
       } else if (next.length >= maxFiles) {
@@ -441,7 +523,9 @@ function ReplyBox({
                 className="inline-flex max-w-full items-center gap-1.5 rounded-full border bg-muted/50 py-1 pr-1 pl-3 text-xs"
               >
                 <span className="truncate">{f.name}</span>
-                <span className="shrink-0 text-muted-foreground">{formatBytes(f.size)}</span>
+                <span className="shrink-0 text-muted-foreground">
+                  {formatBytes(f.size)}
+                </span>
                 <button
                   type="button"
                   aria-label={`Remove ${f.name}`}
@@ -488,7 +572,9 @@ function ReplyBox({
             <span />
           )}
           <div className="flex items-center gap-3">
-            <span className="hidden text-xs text-muted-foreground sm:inline">Ctrl + Enter to send</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">
+              Ctrl + Enter to send
+            </span>
             <Button type="submit" disabled={!canSend}>
               {sending ? <Loader2 className="animate-spin" /> : <Send />}
               Send reply
@@ -519,25 +605,38 @@ function RelatedOrder({ uuid }: { uuid: string }) {
       {order ? (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <Link to={`/orders/${order.uuid}`} className="font-semibold text-primary hover:underline">
+            <Link
+              to={`/orders/${order.uuid}`}
+              className="font-semibold text-primary hover:underline"
+            >
               #{orderNumber(order.uuid)}
             </Link>
             <StatusBadge status={order.status} />
           </div>
           <p className="text-sm text-muted-foreground">{order.description}</p>
           <p className="text-[13px] tabular-nums">
-            {money(Number(order.total_price.amount), order.total_price.currency)}
+            {money(
+              Number(order.total_price.amount),
+              order.total_price.currency
+            )}
             {order.refunded && (
               <span className="text-muted-foreground">
                 {" "}
-                · refunded {money(Number(order.refunded.amount), order.refunded.currency)}
+                · refunded{" "}
+                {money(Number(order.refunded.amount), order.refunded.currency)}
               </span>
             )}
-            <span className="text-muted-foreground"> · {dateTime(order.created_at)}</span>
+            <span className="text-muted-foreground">
+              {" "}
+              · {dateTime(order.created_at)}
+            </span>
           </p>
         </div>
       ) : failed ? (
-        <Link to={`/orders/${uuid}`} className="text-sm font-medium text-primary hover:underline">
+        <Link
+          to={`/orders/${uuid}`}
+          className="text-sm font-medium text-primary hover:underline"
+        >
           Order #{orderNumber(uuid)}
         </Link>
       ) : (

@@ -52,6 +52,12 @@ import { AuditLogsPage } from "@/pages/audit-logs"
 import { NotificationsPage } from "@/pages/notifications"
 import { ProfilePage } from "@/pages/profile"
 import { LabPage } from "@/pages/lab"
+import { LedgerPage } from "@/pages/deposits/ledger"
+import { ProfitPage } from "@/pages/reports/profit"
+import { BroadcastsPage } from "@/pages/broadcasts"
+import { NumberCataloguePage } from "@/pages/numbers/catalogue"
+import { TutorialsPage } from "@/pages/tutorials"
+import { AirtimePage, VtuEndpointsPage } from "@/pages/data/airtime"
 
 /**
  * Every screen is its own route. Pages that need the backend's `admin` role
@@ -92,6 +98,7 @@ export function App() {
           <Route path="deposits" element={<DepositsListPage />} />
           <Route path="deposits/:id" element={<DepositDetailPage />} />
           <Route path="wallets" element={<WalletsPage />} />
+          <Route path="ledger" element={<LedgerPage />} />
           <Route path="support" element={<TicketsListPage />} />
           <Route path="support/:uuid" element={<TicketDetailPage />} />
           <Route path="accounts/replacements" element={<ReplacementsPage />} />
@@ -102,6 +109,10 @@ export function App() {
           {/* Admins only */}
           <Route element={<RequireAdmin />}>
             <Route path="providers" element={<ProvidersPage />} />
+            <Route path="reports/profit" element={<ProfitPage />} />
+            <Route path="announcements" element={<BroadcastsPage />} />
+            <Route path="numbers" element={<NumberCataloguePage />} />
+            <Route path="tutorials" element={<TutorialsPage />} />
             <Route path="deposits/webhooks" element={<WebhooksPage />} />
 
             <Route
@@ -117,6 +128,8 @@ export function App() {
               element={<Navigate to="/data/plans" replace />}
             />
             <Route path="data/plans" element={<DataPlansPage />} />
+            <Route path="data/airtime" element={<AirtimePage />} />
+            <Route path="data/endpoints" element={<VtuEndpointsPage />} />
             <Route path="data/networks" element={<DataNetworksPage />} />
             <Route path="data/mappings" element={<DataMappingsPage />} />
 

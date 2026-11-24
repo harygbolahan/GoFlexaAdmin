@@ -20,6 +20,7 @@ import { useAuth } from "@/auth/auth"
 import { Button } from "@/components/ui/button"
 import { Card, CardHeader, Segmented } from "@/components/ui/kit"
 import { Notice, PageHeader } from "@/components/ui/page"
+import { StatusBadge } from "@/components/ui/status"
 import { verticalLabel, type Vertical } from "@/data/common"
 import { errorMessage } from "@/lib/api/client"
 import {
@@ -243,6 +244,11 @@ export function DashboardPage() {
               <RecentActivity entries={activity} error={activityError} />
             )}
           </div>
+
+          <div className="grid gap-4 lg:grid-cols-5">
+            <LatestOrders data={data} className="lg:col-span-3" />
+            <LatestDeposits data={data} className="lg:col-span-2" />
+          </div>
         </>
       )}
     </div>
@@ -408,7 +414,7 @@ function niceMax(value: number): number {
   return 10 * power
 }
 
-function TrendChart({
+export function TrendChart({
   data,
   metric,
 }: {
@@ -895,6 +901,136 @@ function RecentActivity({
                 ) : (
                   <div className="flex items-center gap-3 py-3">{row}</div>
                 )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+/* ------------------------------ Latest orders ------------------------------ */
+
+function LatestOrders({
+  data,
+  className,
+}: {
+  data: Dashboard
+  className?: string
+}) {
+  const rows = data.recent_orders ?? []
+  return (
+    <Card className={className}>
+      <CardHeader
+        title="Latest orders"
+        description="The newest purchases, as they come in"
+        action={
+          <Link
+            to="/orders"
+            className="text-[13px] font-medium text-primary hover:underline"
+          >
+            All orders
+          </Link>
+        }
+      />
+      {rows.length === 0 ? (
+        <p className="px-5 pb-5 text-sm text-muted-foreground">
+          No orders yet.
+        </p>
+      ) : (
+        <ul className="divide-y px-5 pb-2">
+          {rows.map((o) => (
+            <li key={o.uuid}>
+              <Link
+                to={`/orders/${o.uuid}`}
+                className="flex items-center gap-3 py-3 transition-colors hover:text-primary"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {o.description}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {verticalLabel(o.vertical as Vertical)}
+                    {o.user && ` · @${o.user.username}`}
+                    {o.created_at && ` · ${timeAgo(o.created_at)}`}
+                  </p>
+                </div>
+                {o.total_price && (
+                  <span className="text-sm tabular-nums">
+                    {money(
+                      Number(o.total_price.amount),
+                      o.total_price.currency
+                    )}
+                  </span>
+                )}
+                <StatusBadge status={o.status} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+function LatestDeposits({
+  data,
+  className,
+}: {
+  data: Dashboard
+  className?: string
+}) {
+  const rows = data.recent_deposits ?? []
+  const held = data.customer_balances
+  return (
+    <Card className={className}>
+      <CardHeader
+        title="Latest deposits"
+        description={
+          held
+            ? `${usd(Number(held.total.amount))} held for customers in ${num(held.funded_wallets)} wallets`
+            : "The newest wallet funding"
+        }
+        action={
+          <Link
+            to={held ? "/wallets" : "/deposits"}
+            className="text-[13px] font-medium text-primary hover:underline"
+          >
+            {held ? "Wallets" : "All deposits"}
+          </Link>
+        }
+      />
+      {rows.length === 0 ? (
+        <p className="px-5 pb-5 text-sm text-muted-foreground">
+          No deposits yet.
+        </p>
+      ) : (
+        <ul className="divide-y px-5 pb-2">
+          {rows.map((d) => {
+            const shown = d.usd_credited ?? d.requested_amount
+            return (
+              <li key={d.id}>
+                <Link
+                  to={`/deposits/${d.id}`}
+                  className="flex items-center gap-3 py-3 transition-colors hover:text-primary"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">
+                      {d.user ? `@${d.user.username}` : `Deposit #${d.id}`}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {d.gateway}
+                      {d.created_at && ` · ${timeAgo(d.created_at)}`}
+                    </p>
+                  </div>
+                  {shown && (
+                    <span className="text-sm tabular-nums">
+                      {money(Number(shown.amount), shown.currency)}
+                    </span>
+                  )}
+                  <StatusBadge status={d.status} />
+                </Link>
               </li>
             )
           })}

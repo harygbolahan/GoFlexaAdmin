@@ -3,7 +3,12 @@ import { Link, useSearchParams } from "react-router-dom"
 import { Download, ExternalLink, Loader2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge, Input, Select } from "@/components/ui/kit"
-import { DataTable, SearchBox, type Column } from "@/components/ui/data-table"
+import {
+  DataTable,
+  SearchBox,
+  type Column,
+  usePerPage,
+} from "@/components/ui/data-table"
 import { Modal } from "@/components/ui/modal"
 import {
   DetailList,
@@ -30,7 +35,6 @@ import { fullDateTime, num } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
-const PER_PAGE = 25
 const EXPORT_PAGE = 100
 const EXPORT_CAP = 5000
 
@@ -62,6 +66,7 @@ const endOfDay = (date: string) => `${date}T23:59:59`
 
 export function AuditLogsPage() {
   usePageTitle("Audit log")
+  const [perPage, setPerPage] = usePerPage()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
 
@@ -123,7 +128,7 @@ export function AuditLogsPage() {
     to: to ? endOfDay(to) : undefined,
     sort: sort === "newest" ? undefined : sort,
     page,
-    per_page: PER_PAGE,
+    per_page: perPage,
   }
   const requestKey = JSON.stringify(filters)
   const loading = settledKey !== requestKey
@@ -156,7 +161,11 @@ export function AuditLogsPage() {
       let p = 1
       let last = 1
       do {
-        const res = await listAuditLogs({ ...filters, page: p, per_page: EXPORT_PAGE })
+        const res = await listAuditLogs({
+          ...filters,
+          page: p,
+          per_page: EXPORT_PAGE,
+        })
         all.push(...res.data)
         last = res.meta.last_page
         p += 1
@@ -241,7 +250,12 @@ export function AuditLogsPage() {
             onClick={() => openEntry(e)}
             className="flex min-w-0 items-start gap-2 text-left"
           >
-            <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", TONE_DOT[d.tone])} />
+            <span
+              className={cn(
+                "mt-1.5 size-2 shrink-0 rounded-full",
+                TONE_DOT[d.tone]
+              )}
+            />
             <span className="min-w-0">
               <span className="block font-medium hover:text-primary hover:underline">
                 {d.text}
@@ -258,7 +272,8 @@ export function AuditLogsPage() {
       id: "subject",
       header: "Subject",
       cell: (e) => {
-        if (!e.subject_type) return <span className="text-muted-foreground">—</span>
+        if (!e.subject_type)
+          return <span className="text-muted-foreground">—</span>
         const to = describeAudit(e).to
         const label = (
           <>
@@ -271,7 +286,10 @@ export function AuditLogsPage() {
           </>
         )
         return to ? (
-          <Link to={to} className="whitespace-nowrap hover:text-primary hover:underline">
+          <Link
+            to={to}
+            className="whitespace-nowrap hover:text-primary hover:underline"
+          >
             {label}
           </Link>
         ) : (
@@ -334,9 +352,13 @@ export function AuditLogsPage() {
           page: meta?.current_page ?? page,
           lastPage: meta?.last_page ?? 1,
           total: meta?.total ?? 0,
-          perPage: meta?.per_page ?? PER_PAGE,
+          perPage: meta?.per_page ?? perPage,
           loading,
           onPageChange: (p) => setParam("page", String(p), "1"),
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setParam("page", "1", "1")
+          },
           sort: sort === "newest" ? null : sort,
           onSortChange: (s) => setParam("sort", s ?? "newest", "newest"),
         }}
@@ -462,7 +484,10 @@ function EntryDetail({ entry }: { entry: AuditEntry }) {
           [
             "Subject",
             entry.subject_type ? (
-              <span key="s" className="inline-flex flex-wrap items-center justify-end gap-2">
+              <span
+                key="s"
+                className="inline-flex flex-wrap items-center justify-end gap-2"
+              >
                 {humanize(entry.subject_type)} {entry.subject_id}
                 {d.to && (
                   <Link
@@ -495,7 +520,9 @@ function EntryDetail({ entry }: { entry: AuditEntry }) {
           <div className="divide-y rounded-xl border">
             {changes.map(([field, value]) => (
               <div key={field} className="space-y-1 px-4 py-2.5 text-sm">
-                <p className="font-mono text-[12px] text-muted-foreground">{field}</p>
+                <p className="font-mono text-[12px] text-muted-foreground">
+                  {field}
+                </p>
                 {isChangePair(value) ? (
                   <p className="break-words">
                     <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-destructive line-through">
@@ -513,7 +540,9 @@ function EntryDetail({ entry }: { entry: AuditEntry }) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No field changes recorded.</p>
+          <p className="text-sm text-muted-foreground">
+            No field changes recorded.
+          </p>
         )}
       </div>
       <div>
