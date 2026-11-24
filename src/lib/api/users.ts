@@ -1,4 +1,4 @@
-import { api, apiPage, type Page } from "./client"
+import { api, apiPage, apiWithMeta, type Page } from "./client"
 import type { ApiMoney, AuditEntry } from "./dashboard"
 
 /**
@@ -359,3 +359,35 @@ export function permissions(
     auditTrail: admin,
   }
 }
+
+/** A customer's developer API token, as staff see it (never the secret). */
+export interface DeveloperToken {
+  id: number
+  name: string
+  abilities: ("dev:read" | "dev:orders")[]
+  /** null = any IP. */
+  allowed_ips: string[] | null
+  last_used_at: string | null
+  expires_at: string | null
+  created_at: string
+}
+
+export const ABILITY_LABEL: Record<string, string> = {
+  "dev:read": "Read",
+  "dev:orders": "Orders",
+}
+
+/** All staff may list; `can_revoke` is true for admins (never on themselves). */
+export const userDeveloperTokens = (id: number, signal?: AbortSignal) =>
+  apiWithMeta<DeveloperToken[], { can_revoke: boolean }>(
+    `${user(id)}/developer-tokens`,
+    { signal }
+  )
+
+export const revokeDeveloperToken = (id: number, tokenId: number) =>
+  api<{ revoked: number }>(`${user(id)}/developer-tokens/${tokenId}`, {
+    method: "DELETE",
+  })
+
+export const revokeAllDeveloperTokens = (id: number) =>
+  api<{ revoked: number }>(`${user(id)}/developer-tokens`, { method: "DELETE" })

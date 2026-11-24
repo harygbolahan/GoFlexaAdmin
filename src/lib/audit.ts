@@ -58,6 +58,7 @@ const PHRASES: Record<string, string> = {
   "account_category_mapping.updated": "changed an account category mapping",
   "devapi.token_created": "created an API token",
   "devapi.token_revoked": "revoked an API token",
+  "user.developer_tokens_revoked": "revoked a user's API tokens",
 }
 
 const TONES: Record<string, AuditTone> = {
@@ -80,6 +81,7 @@ const TONES: Record<string, AuditTone> = {
   "replacement.reject": "warning",
   "replacement.replace": "success",
   "devapi.token_revoked": "danger",
+  "user.developer_tokens_revoked": "danger",
 }
 
 function tone(action: string): AuditTone {

@@ -75,6 +75,7 @@ import {
   type UserPatch,
   type UserTier,
 } from "@/lib/api/users"
+import { DeveloperTokensCard } from "@/pages/users/developer-tokens"
 import { NotFoundPage } from "@/pages/errors"
 import { fullDate, fullDateTime, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
@@ -694,7 +695,7 @@ function UserDetail({
 /* -------------------------------- Overview -------------------------------- */
 
 export function UserOverviewPage() {
-  const { user } = useUser()
+  const { user, reload } = useUser()
   const [showIp, setShowIp] = React.useState(false)
   const { stats, referrer, referrals, access } = user.details
   const role = roleOf(user)
@@ -824,6 +825,11 @@ export function UserOverviewPage() {
             ]}
           />
         </SectionCard>
+        <DeveloperTokensCard
+          userId={user.id}
+          name={displayName(user)}
+          onChange={reload}
+        />
       </div>
 
       <div className="space-y-4">
