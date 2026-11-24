@@ -19,6 +19,7 @@ import {
   Wifi,
   type LucideIcon,
 } from "lucide-react"
+import type { FieldEditor } from "./json-controls"
 
 /*
  * How the settings pages are laid out: group order, labels, sections and
@@ -35,6 +36,8 @@ export interface FieldLayout {
   hint?: string
   /** A special editor instead of the one the type implies. */
   control?: "palette" | "timezone"
+  /** A friendly editor for a JSON setting, instead of the raw text box. */
+  editor?: FieldEditor
   /** Turning this switch off asks for confirmation first (shown in the dialog). */
   confirmOff?: string
 }
@@ -55,6 +58,84 @@ export interface GroupLayout {
 
 /** Settings groups that have their own pages elsewhere, so the index leaves them out. */
 export const GROUPS_ELSEWHERE = ["pricing"]
+
+const MARKUP_FEE: FieldEditor = {
+  kind: "amount",
+  types: [
+    {
+      value: "percent",
+      label: "Percent",
+      unit: "%",
+      help: "Taken as a percentage of the USD received.",
+    },
+    {
+      value: "flat",
+      label: "Flat",
+      unit: "USD",
+      help: "A fixed USD amount taken from every deposit.",
+    },
+  ],
+}
+
+const REFERRAL_REWARD: FieldEditor = {
+  kind: "amount",
+  types: [
+    {
+      value: "fixed",
+      label: "Fixed",
+      unit: "USD",
+      help: "A fixed USD amount credited to the referrer.",
+    },
+    {
+      value: "percent",
+      label: "Percent",
+      unit: "%",
+      help: "A percentage of the referee's first qualifying purchase.",
+    },
+  ],
+}
+
+const BENEFITS: FieldEditor = {
+  kind: "lines",
+  addLabel: "Add a benefit",
+  placeholder: "e.g. Lower prices on every service",
+}
+
+const BACHS_CURRENCIES: FieldEditor = {
+  kind: "choices",
+  options: [
+    ["USD", "US dollar (USD)"],
+    ["NGN", "Nigerian naira (NGN)"],
+    ["GHS", "Ghanaian cedi (GHS)"],
+    ["KES", "Kenyan shilling (KES)"],
+    ["MWK", "Malawian kwacha (MWK)"],
+    ["RWF", "Rwandan franc (RWF)"],
+    ["TZS", "Tanzanian shilling (TZS)"],
+    ["UGX", "Ugandan shilling (UGX)"],
+    ["XAF", "Central African CFA (XAF)"],
+    ["XOF", "West African CFA (XOF)"],
+    ["ZMW", "Zambian kwacha (ZMW)"],
+  ].map(([value, label]) => ({ value, label })),
+}
+
+const BACHS_METHODS: FieldEditor = {
+  kind: "choices",
+  options: [
+    ["USD_CARD", "Card (USD)"],
+    ["NGN_CARD", "Card (NGN)"],
+    ["NGN_BANK_TRANSFER", "Bank transfer (NGN)"],
+    ["MOMO_GHS", "Mobile money, Ghana (GHS)"],
+    ["MOMO_KES", "Mobile money, Kenya (KES)"],
+    ["MOMO_TZS", "Mobile money, Tanzania (TZS)"],
+    ["MOMO_UGX", "Mobile money, Uganda (UGX)"],
+    ["MOMO_XAF", "Mobile money, Central Africa (XAF)"],
+    ["MOMO_XOF", "Mobile money, West Africa (XOF)"],
+    ["MOMO_RWF", "Mobile money, Rwanda (RWF)"],
+    ["MOMO_MWK", "Mobile money, Malawi (MWK)"],
+    ["MOMO_ZMW", "Mobile money, Zambia (ZMW)"],
+    ["CRYPTO", "Crypto / stablecoin"],
+  ].map(([value, label]) => ({ value, label })),
+}
 
 export const SETTINGS_LAYOUT: GroupLayout[] = [
   {
@@ -220,7 +301,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Maximum deposit",
             unit: "USD",
           },
-          { key: "payments.fee", label: "Deposit fee" },
+          { key: "payments.fee", label: "Deposit fee", editor: MARKUP_FEE },
           {
             key: "payments.reconcile_after_minutes",
             label: "Reconcile after",
@@ -247,7 +328,30 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             key: "payments.cryptomus_payment_api_key",
             label: "Payment API key",
           },
-          { key: "payments.cryptomus_currencies", label: "Coins and networks" },
+          {
+            key: "payments.cryptomus_currencies",
+            label: "Coins and networks",
+            hint: "The coins customers can pay with. Leave empty to use every coin on your Cryptomus merchant account.",
+            editor: {
+              kind: "records",
+              itemLabel: "Coin",
+              addLabel: "Add a coin",
+              columns: [
+                {
+                  name: "currency",
+                  label: "Coin",
+                  placeholder: "USDT",
+                  case: "upper",
+                },
+                {
+                  name: "network",
+                  label: "Network",
+                  placeholder: "tron",
+                  case: "lower",
+                },
+              ],
+            },
+          },
           {
             key: "payments.cryptomus_lifetime_seconds",
             label: "Invoice lifetime",
@@ -260,6 +364,8 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           {
             key: "payments.cryptomus_allowed_ips",
             label: "Allowed webhook IPs",
+            hint: "Webhooks from any other address are refused. Cryptomus sends from 91.227.144.54. Leave empty if a proxy hides the sender's IP.",
+            editor: { kind: "tags", placeholder: "e.g. 91.227.144.54" },
           },
         ],
       },
@@ -274,8 +380,18 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "payments.bachs_sandbox", label: "Sandbox mode" },
           { key: "payments.bachs_secret_key", label: "Secret key" },
           { key: "payments.bachs_webhook_secret", label: "Webhook secret" },
-          { key: "payments.bachs_currencies", label: "Currencies" },
-          { key: "payments.bachs_payment_methods", label: "Payment methods" },
+          {
+            key: "payments.bachs_currencies",
+            label: "Currencies",
+            hint: "Currencies customers can deposit in. Anything other than USD needs an exchange rate.",
+            editor: BACHS_CURRENCIES,
+          },
+          {
+            key: "payments.bachs_payment_methods",
+            label: "Payment methods",
+            hint: "Ways to pay shown at checkout. Tick none to let Bachs choose.",
+            editor: BACHS_METHODS,
+          },
           { key: "payments.bachs_credit_underpaid", label: "Credit underpaid" },
           {
             key: "payments.bachs_webhook_tolerance_seconds",
@@ -350,9 +466,21 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
       {
         title: "Benefits",
         fields: [
-          { key: "tiers.benefits_end_user", label: "End user benefits" },
-          { key: "tiers.benefits_reseller", label: "Reseller benefits" },
-          { key: "tiers.benefits_api_user", label: "API user benefits" },
+          {
+            key: "tiers.benefits_end_user",
+            label: "End user benefits",
+            editor: BENEFITS,
+          },
+          {
+            key: "tiers.benefits_reseller",
+            label: "Reseller benefits",
+            editor: BENEFITS,
+          },
+          {
+            key: "tiers.benefits_api_user",
+            label: "API user benefits",
+            editor: BENEFITS,
+          },
         ],
       },
     ],
@@ -401,7 +529,17 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Catalog refresh",
             unit: "min",
           },
-          { key: "numbers.daisysms_rental_days", label: "Rental lengths" },
+          {
+            key: "numbers.daisysms_rental_days",
+            label: "Rental lengths",
+            hint: "How long a customer can rent a number for. DaisySMS charges its daily price for each day.",
+            editor: {
+              kind: "tags",
+              numeric: true,
+              suffix: "days",
+              placeholder: "Days, e.g. 7",
+            },
+          },
           {
             key: "numbers.daisysms_option_surcharge_pct",
             label: "Area code / carrier surcharge",
@@ -415,7 +553,12 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "numbers.fivesim_api_key", label: "API key" },
           { key: "numbers.fivesim_base_url", label: "Base URL" },
           { key: "numbers.fivesim_currency", label: "Account currency" },
-          { key: "numbers.fivesim_countries", label: "Countries sold" },
+          {
+            key: "numbers.fivesim_countries",
+            label: "Countries sold",
+            hint: "5SIM country names, in lowercase, e.g. usa, england, canada.",
+            editor: { kind: "tags", lower: true, placeholder: "e.g. canada" },
+          },
           {
             key: "numbers.fivesim_catalog_ttl_minutes",
             label: "Catalog refresh",
@@ -432,6 +575,14 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           {
             key: "numbers.pvadeals_allowed_countries",
             label: "Allowed countries",
+            hint: "Countries customers can buy PVADeals numbers for.",
+            editor: {
+              kind: "choices",
+              options: [
+                { value: "US", label: "United States" },
+                { value: "UK", label: "United Kingdom" },
+              ],
+            },
           },
           {
             key: "numbers.pvadeals_catalog_ttl_minutes",
@@ -531,7 +682,12 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "data.vicom_api_key", label: "API token" },
           { key: "data.vicom_base_url", label: "Base URL" },
           { key: "data.vicom_requery_path", label: "Status check path" },
-          { key: "data.vicom_plan_types", label: "Plan types to sync" },
+          {
+            key: "data.vicom_plan_types",
+            label: "Plan types to sync",
+            hint: "Vicom plan types to bring in, e.g. SME, GIFTING, CORPORATE.",
+            editor: { kind: "tags", placeholder: "e.g. GIFTING" },
+          },
           { key: "data.vicom_balance_path", label: "Balance path" },
           { key: "data.vicom_plans_path", label: "Plan list path" },
           { key: "data.vicom_data_path", label: "Data purchase path" },
@@ -589,7 +745,32 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
       },
       {
         title: "Customers",
-        fields: [{ key: "esim.compatibility", label: "Compatible devices" }],
+        fields: [
+          {
+            key: "esim.compatibility",
+            label: "Compatible devices",
+            hint: "eSIM-capable phones, shown to customers before they buy.",
+            editor: {
+              kind: "records",
+              itemLabel: "Brand",
+              addLabel: "Add a brand",
+              columns: [
+                {
+                  name: "brand",
+                  label: "Brand",
+                  placeholder: "Apple",
+                  wide: true,
+                },
+                {
+                  name: "models",
+                  label: "Models (one per line)",
+                  placeholder: "iPhone XR\niPhone 11",
+                  lines: true,
+                },
+              ],
+            },
+          },
+        ],
       },
     ],
   },
@@ -746,7 +927,11 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         title: "Programme",
         fields: [
           { key: "referrals.enabled", label: "Referrals enabled" },
-          { key: "referrals.reward", label: "Sign-up reward" },
+          {
+            key: "referrals.reward",
+            label: "Sign-up reward",
+            editor: REFERRAL_REWARD,
+          },
           {
             key: "referrals.qualifying_min_usd",
             label: "Qualifying spend",
@@ -773,7 +958,29 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
       {
         title: "Tickets",
         fields: [
-          { key: "support.categories", label: "Categories" },
+          {
+            key: "support.categories",
+            label: "Categories",
+            hint: "What customers can pick when opening a ticket. Removing one keeps its existing tickets.",
+            editor: {
+              kind: "records",
+              itemLabel: "Category",
+              addLabel: "Add a category",
+              slug: { from: "label", to: "key" },
+              columns: [
+                {
+                  name: "label",
+                  label: "Name shown to customers",
+                  placeholder: "Order issue",
+                },
+                {
+                  name: "key",
+                  label: "Key (set once, don't change)",
+                  placeholder: "order",
+                },
+              ],
+            },
+          },
           { key: "support.response_note", label: "Response note" },
           {
             key: "support.max_attachment_mb",
@@ -880,7 +1087,19 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             confirmOff:
               "Every developer token stops working until it is turned back on.",
           },
-          { key: "devapi.allowed_tiers", label: "Allowed tiers" },
+          {
+            key: "devapi.allowed_tiers",
+            label: "Allowed tiers",
+            hint: "Which kinds of customer may create and use developer tokens.",
+            editor: {
+              kind: "choices",
+              options: [
+                { value: "end_user", label: "End users" },
+                { value: "reseller", label: "Resellers" },
+                { value: "api_user", label: "API users" },
+              ],
+            },
+          },
           {
             key: "devapi.rate_per_minute",
             label: "Rate limit",

@@ -46,6 +46,7 @@ import {
   labelFromName,
   type FieldLayout,
 } from "./layout"
+import { JsonEditor, cleanJson, isWideEditor } from "./json-controls"
 
 /* --------------------------------- Shared ---------------------------------- */
 
@@ -399,7 +400,15 @@ function GroupForm({
       }
       const result = fromForm(s, current(key))
       if ("error" in result) found[key] = result.error
-      else payload[s.name] = result.value
+      else {
+        const editor = sections
+          .flatMap((sec) => sec.fields)
+          .find((x) => x.setting.key === key)?.layout.editor
+        payload[s.name] =
+          editor && s.type === "json"
+            ? (cleanJson(editor, result.value) as SettingValue)
+            : result.value
+      }
     }
     setErrors(found)
     if (Object.keys(found).length) {
@@ -713,6 +722,16 @@ function SettingRow({
         invalid={Boolean(error)}
       />
     )
+  } else if (f.editor && s.type === "json") {
+    control = (
+      <JsonEditor
+        editor={f.editor}
+        text={text}
+        onChange={onChange}
+        label={f.label}
+        invalid={Boolean(error)}
+      />
+    )
   } else if (s.is_secret) {
     const isSet = s.value !== null
     control = (
@@ -812,6 +831,27 @@ function SettingRow({
           </div>
         )
     }
+  }
+
+  if (f.editor && s.type === "json") {
+    const body = (
+      <>
+        {control}
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </>
+    )
+    // Many inputs, so no wrapping <label>. Item lists get the full width.
+    return isWideEditor(f.editor) ? (
+      <div className="space-y-3 py-3.5">
+        {info}
+        {body}
+      </div>
+    ) : (
+      <div className="grid gap-x-8 gap-y-2 py-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+        {info}
+        <div className="space-y-1.5">{body}</div>
+      </div>
+    )
   }
 
   if (f.control === "palette") {
