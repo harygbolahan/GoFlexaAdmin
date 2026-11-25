@@ -94,6 +94,7 @@ const TONES: Record<string, NotificationTone> = {
   deposit_needs_review: "warning",
   ticket_opened: "info",
   replacement_requested: "info",
+  api_access_requested: "info",
   order_failed: "danger",
   order_refunded: "warning",
   order_completed: "success",
@@ -122,6 +123,8 @@ export function notificationLink(n: StaffNotification): string | undefined {
       return str(d.ticket) ? `/support/${str(d.ticket)}` : "/support"
     case "replacement_requested":
       return "/accounts/replacements"
+    case "api_access_requested":
+      return "/api-access"
     default:
       return undefined
   }

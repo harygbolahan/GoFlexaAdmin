@@ -452,6 +452,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             key: "tiers.upgrade_price_api_user",
             label: "API user upgrade price",
             unit: "USD",
+            hint: "Leave empty: API access is requested, not bought (Developer API settings).",
           },
         ],
       },
@@ -555,20 +556,17 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
       },
       {
         title: "5SIM",
+        description:
+          "Every country 5SIM sells in is listed: one service per country and app, at the cheapest operator in stock. Out-of-stock services drop off until 5SIM has stock again. To stop selling a country or app, hide it on the Numbers page.",
         fields: [
           { key: "numbers.fivesim_api_key", label: "API key" },
           { key: "numbers.fivesim_base_url", label: "Base URL" },
           { key: "numbers.fivesim_currency", label: "Account currency" },
           {
-            key: "numbers.fivesim_countries",
-            label: "Countries shown to customers",
-            hint: "Tick the countries customers can buy numbers in. Each one is synced from 5SIM, so keep the list to the countries you need.",
-            editor: { kind: "fivesim-countries", max: 50 },
-          },
-          {
             key: "numbers.fivesim_catalog_ttl_minutes",
             label: "Catalog refresh",
             unit: "min",
+            hint: "Each refresh downloads 5SIM's whole price list (about 10 MB). Prices are checked live again at purchase.",
           },
         ],
       },
@@ -1123,6 +1121,29 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             unit: "req/min",
           },
           { key: "devapi.max_tokens", label: "Maximum tokens" },
+        ],
+      },
+      {
+        title: "Requesting access",
+        description:
+          "API access is not sold. A customer funds their wallet to the minimum, asks, and an admin decides in API access. The minimum is checked when they ask and again when you approve.",
+        fields: [
+          {
+            key: "devapi.request_enabled",
+            label: "Requests open",
+            hint: "Off hides the request form. Customers who already have access keep it.",
+          },
+          {
+            key: "devapi.min_balance_usd",
+            label: "Minimum wallet balance",
+            unit: "USD",
+            hint: "What a customer must hold to ask. 0 means no minimum.",
+          },
+          {
+            key: "devapi.requires_approval",
+            label: "Admin approves each request",
+            hint: "Off grants access as soon as the balance is met.",
+          },
         ],
       },
     ],

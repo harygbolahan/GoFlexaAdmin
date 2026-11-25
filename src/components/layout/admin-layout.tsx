@@ -38,6 +38,7 @@ import {
   type StaffNotification,
 } from "@/lib/api/notifications"
 import { timeAgo } from "@/lib/format"
+import { useApiAccessStats } from "@/lib/api/api-access"
 import { useReplacementStats } from "@/lib/api/replacements"
 import { useTicketStats } from "@/lib/api/support"
 import { cn } from "@/lib/utils"
@@ -67,8 +68,9 @@ export function AdminLayout() {
   const isAdmin = user?.role === "admin"
   const supportStats = useTicketStats()
   const replacementStats = useReplacementStats()
+  const apiAccessStats = useApiAccessStats(isAdmin)
   const badges: Record<
-    "support" | "replacements",
+    "support" | "replacements" | "api_access",
     { count: number; label: string }
   > = {
     support: {
@@ -78,6 +80,10 @@ export function AdminLayout() {
     replacements: {
       count: replacementStats?.waiting ?? 0,
       label: "warranty claims are waiting",
+    },
+    api_access: {
+      count: apiAccessStats?.pending ?? 0,
+      label: "API access requests are waiting",
     },
   }
 

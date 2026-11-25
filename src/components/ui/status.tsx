@@ -24,6 +24,9 @@ const TONES: Record<string, BadgeTone> = {
   supplier_pending: "info",
   replaced: "success",
   rejected: "danger",
+  // API access requests
+  approved: "success",
+  revoked: "neutral",
   // users and catalogue
   suspended: "danger",
   enabled: "success",

@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Banknote,
+  Code2,
   GraduationCap,
   Hash,
   Megaphone,
@@ -31,7 +32,7 @@ export interface NavItem {
   /** Needs the backend's `admin` role (assistants can't open it). */
   adminOnly?: boolean
   /** A live count shown next to the label. */
-  badge?: "support" | "replacements"
+  badge?: "support" | "replacements" | "api_access"
 }
 
 export interface NavGroup {
@@ -76,6 +77,13 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Replacements",
         icon: RefreshCcw,
         badge: "replacements",
+      },
+      {
+        to: "/api-access",
+        label: "API access",
+        icon: Code2,
+        adminOnly: true,
+        badge: "api_access",
       },
       {
         to: "/announcements",

@@ -50,6 +50,10 @@ const PHRASES: Record<string, string> = {
   "replacement.replace": "replaced a reported account",
   "replacement.refund": "refunded a reported account",
   "replacement.reject": "declined a warranty claim",
+  "api_access.requested": "asked for API access",
+  "api_access.approved": "approved API access",
+  "api_access.rejected": "declined an API access request",
+  "api_access.revoked": "revoked API access",
   "smm_panel.created": "added an SMM panel",
   "smm_panel.updated": "changed an SMM panel",
   "smm_panel.deleted": "removed an SMM panel",
@@ -88,6 +92,9 @@ const TONES: Record<string, AuditTone> = {
   "replacement.refund": "warning",
   "replacement.reject": "warning",
   "replacement.replace": "success",
+  "api_access.approved": "success",
+  "api_access.rejected": "warning",
+  "api_access.revoked": "danger",
   "devapi.token_revoked": "danger",
   "user.developer_tokens_revoked": "danger",
 }
@@ -139,6 +146,8 @@ function link(entry: AuditEntry): string | undefined {
       return "/accounts/categories"
     case "account_supplier_category":
       return "/accounts/category-mappings"
+    case "api_access_request":
+      return "/api-access?status=all"
     case "replacement_request": {
       const order = entry.changes?.order
       return typeof order === "string"

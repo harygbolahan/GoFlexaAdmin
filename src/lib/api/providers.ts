@@ -105,25 +105,6 @@ export const updateProvider = (
 export const refreshProviderBalance = (id: number) =>
   api<SupplierBalance>(`/admin/providers/${id}/balance`, { method: "POST" })
 
-/** One country 5SIM sells in, for the "countries sold" checklist. */
-export interface FiveSimCountry {
-  /** The name 5SIM's price list and purchases use, e.g. "england". */
-  code: string
-  name: string
-  iso: string | null
-  /** Switched on in numbers.fivesim_countries. */
-  selected: boolean
-  /** Services in the catalogue for it right now. */
-  services: number
-}
-
-/** Every country 5SIM sells in (cached a day by the backend; `refresh` asks 5SIM again). */
-export const listFiveSimCountries = (refresh = false, signal?: AbortSignal) =>
-  api<FiveSimCountry[]>("/admin/numbers/fivesim-countries", {
-    query: refresh ? { refresh: 1 } : undefined,
-    signal,
-  })
-
 /** Queues a number catalogue sync: one server by slug, or all. */
 export const syncNumberCatalog = (slug?: string) =>
   api<{ queued: boolean }>("/admin/numbers/sync", {

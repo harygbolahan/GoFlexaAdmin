@@ -3,8 +3,6 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react"
 import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Checkbox, Input, Segmented, Textarea } from "@/components/ui/kit"
-import { errorMessage } from "@/lib/api/client"
-import { listFiveSimCountries, type FiveSimCountry } from "@/lib/api/providers"
 
 /*
  * Friendly editors for settings the API stores as JSON. Each one reads the
@@ -33,8 +31,6 @@ export type FieldEditor =
       lower?: boolean
       sort?: boolean
     }
-  /** 5SIM's own country list as a searchable checklist (needs the backend to reach 5SIM). */
-  | { kind: "fivesim-countries"; max: number }
   /** A list of sentences, one per row, in order. */
   | { kind: "lines"; placeholder?: string; addLabel: string }
   /** A list of objects, one card per item. */
@@ -60,7 +56,7 @@ export interface RecordColumn {
 
 /** Editors that need the whole row width rather than the right-hand column. */
 export function isWideEditor(editor: FieldEditor): boolean {
-  return editor.kind === "records" || editor.kind === "fivesim-countries"
+  return editor.kind === "records"
 }
 
 /* --------------------------------- Helpers --------------------------------- */
@@ -181,15 +177,6 @@ export function JsonEditor({
           invalid={invalid}
         />
       )
-    case "fivesim-countries":
-      return (
-        <FiveSimCountriesEditor
-          max={editor.max}
-          value={asList(value).map(asText)}
-          onChange={(v) => onChange(encode(v))}
-          label={label}
-        />
-      )
     case "lines":
       return (
         <LinesEditor
@@ -308,172 +295,6 @@ function ChoicesEditor({
           <span className="text-[13px]">{o.label}</span>
         </div>
       ))}
-    </div>
-  )
-}
-
-/* ------------------------------ 5SIM countries ----------------------------- */
-
-function FiveSimCountriesEditor({
-  max,
-  value,
-  onChange,
-  label,
-}: {
-  max: number
-  value: string[]
-  onChange: (v: string[]) => void
-  label: string
-}) {
-  const [countries, setCountries] = React.useState<FiveSimCountry[] | null>(
-    null
-  )
-  const [error, setError] = React.useState<string | null>(null)
-  const [query, setQuery] = React.useState("")
-  const [version, setVersion] = React.useState(0)
-  const [refreshing, setRefreshing] = React.useState(false)
-
-  React.useEffect(() => {
-    const ctrl = new AbortController()
-    listFiveSimCountries(version > 0, ctrl.signal)
-      .then((list) => {
-        setCountries(list)
-        setError(null)
-      })
-      .catch((err) => !ctrl.signal.aborted && setError(errorMessage(err)))
-      .finally(() => !ctrl.signal.aborted && setRefreshing(false))
-    return () => ctrl.abort()
-  }, [version])
-
-  const known = new Set((countries ?? []).map((c) => c.code))
-  // A saved country 5SIM no longer lists stays visible, so it isn't dropped silently.
-  const rows = [
-    ...(countries ?? []),
-    ...value
-      .filter((code) => countries && !known.has(code))
-      .map((code) => ({
-        code,
-        name: code,
-        iso: null,
-        selected: true,
-        services: 0,
-      })),
-  ]
-  const needle = query.trim().toLowerCase()
-  const shown = needle
-    ? rows.filter(
-        (c) =>
-          c.name.toLowerCase().includes(needle) ||
-          c.code.includes(needle) ||
-          (c.iso ?? "").toLowerCase() === needle
-      )
-    : rows
-  const atLimit = value.length >= max
-
-  const toggle = (code: string, on: boolean) => {
-    const next = on ? [...value, code] : value.filter((x) => x !== code)
-    // Keep the list in the order 5SIM lists the countries.
-    const order = rows.map((c) => c.code)
-    onChange(order.filter((x) => next.includes(x)))
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-2 text-sm">
-        <p className="text-destructive">
-          Couldn't load 5SIM's countries: {error}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setError(null)
-            setVersion((v) => v + 1)
-          }}
-        >
-          Try again
-        </Button>
-      </div>
-    )
-  }
-
-  if (!countries) {
-    return (
-      <p className="text-sm text-muted-foreground">Loading 5SIM's countries…</p>
-    )
-  }
-
-  return (
-    <div className="space-y-3" role="group" aria-label={label}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          aria-label="Search countries"
-          placeholder="Search countries"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="w-56"
-        />
-        <span
-          className={cn(
-            "text-xs tabular-nums",
-            atLimit ? "font-medium text-destructive" : "text-muted-foreground"
-          )}
-        >
-          {value.length} of {max} selected
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={value.length === 0}
-          onClick={() => onChange([])}
-        >
-          Clear
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={refreshing}
-          onClick={() => {
-            setRefreshing(true)
-            setVersion((v) => v + 1)
-          }}
-        >
-          {refreshing ? "Refreshing…" : "Refresh list"}
-        </Button>
-      </div>
-      <div className="grid max-h-72 gap-x-4 gap-y-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.length === 0 && (
-          <p className="text-sm text-muted-foreground">No country matches.</p>
-        )}
-        {shown.map((c) => {
-          const on = value.includes(c.code)
-          return (
-            <div key={c.code} className="flex items-center gap-2.5">
-              <Checkbox
-                label={c.name}
-                checked={on}
-                disabled={!on && atLimit}
-                onCheckedChange={(next) => toggle(c.code, next)}
-              />
-              <span className="text-[13px]">
-                {c.name}
-                {c.iso && (
-                  <span className="ml-1.5 text-[11px] text-muted-foreground">
-                    {c.iso}
-                  </span>
-                )}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Only ticked countries are synced and shown to customers. Saving
-        refreshes the catalogue; new countries appear within a few minutes.
-      </p>
     </div>
   )
 }
