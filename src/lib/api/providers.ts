@@ -94,6 +94,27 @@ export const syncNumberCatalog = (slug?: string) =>
     body: slug ? { provider: slug } : {},
   })
 
+/**
+ * Which settings belong to one supplier: the group and the key prefix, e.g.
+ * numbers.fivesim_*. Null for boosting, whose keys sit on the SMM panel.
+ */
+export function settingsScope(
+  p: AdminProvider
+): { group: string; prefix: string } | null {
+  switch (p.vertical) {
+    case "numbers":
+      return { group: "numbers", prefix: `numbers.${p.slug}_` }
+    case "data":
+      return { group: "data", prefix: `data.${p.slug}_` }
+    case "esim":
+      return { group: "esim", prefix: `esim.${p.slug.replace(/_esim$/, "")}_` }
+    case "logs":
+      return { group: "accounts", prefix: `accounts.${p.slug}_` }
+    case "boosting":
+      return null
+  }
+}
+
 /** Where a supplier's keys are set. */
 export function keysLink(p: AdminProvider): string {
   switch (p.vertical) {

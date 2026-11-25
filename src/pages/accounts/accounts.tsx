@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import {
+  ChevronDown,
   Eye,
   EyeOff,
   ListOrdered,
@@ -38,6 +39,7 @@ import { errorMessage, fieldErrors, type PageMeta } from "@/lib/api/client"
 import {
   LISTING_SORTS,
   bulkHideListings,
+  catalogSyncOf,
   createAccountCategory,
   deleteAccountCategory,
   listAccountCategories,
@@ -46,11 +48,14 @@ import {
   listingState,
   listingTitle,
   mapSupplierCategory,
+  syncIsActive,
   syncListings,
+  syncProgressText,
   updateAccountCategory,
   updateListing,
   type AccountCategory,
   type AccountListing,
+  type CatalogSyncState,
   type CategoryInput,
   type ListingFilters,
   type ListingInput,
@@ -99,14 +104,31 @@ function useAccountSettings(version: number) {
 /** The account suppliers, in display order. */
 function useAccountSuppliers(version: number) {
   const [suppliers, setSuppliers] = React.useState<AdminProvider[] | null>(null)
+  const [tick, setTick] = React.useState(0)
   React.useEffect(() => {
     const ctrl = new AbortController()
     listAdminProviders(ctrl.signal)
       .then((all) => setSuppliers(all.filter((p) => p.vertical === "logs")))
-      .catch(() => !ctrl.signal.aborted && setSuppliers([]))
+      .catch(() => !ctrl.signal.aborted && setSuppliers((cur) => cur ?? []))
     return () => ctrl.abort()
-  }, [version])
+  }, [version, tick])
+  // A sync runs in the background for minutes: look again every few seconds.
+  const going = (suppliers ?? []).some((s) => syncIsActive(catalogSyncOf(s)))
+  React.useEffect(() => {
+    if (!going) return
+    const id = window.setInterval(() => setTick((t) => t + 1), 3000)
+    return () => window.clearInterval(id)
+  }, [going])
   return suppliers
+}
+
+/** What a finished sync did, in a sentence. */
+function syncSummary(st: CatalogSyncState, hiddenNew: boolean | null) {
+  const fresh = st.created
+    ? ` ${num(st.created)} new${hiddenNew ? " (hidden)" : " (on sale)"},`
+    : ""
+  const mapped = st.mapped ? `, ${num(st.mapped)} categories mapped` : ""
+  return `${num(st.synced ?? 0)} listings,${fresh} ${num(st.deactivated ?? 0)} removed${mapped}`
 }
 
 function useAccountCategories(version: number) {
@@ -200,7 +222,8 @@ export function ListingsPage() {
   const [unmapped, setUnmapped] = React.useState(0)
   const [loadedKey, setLoadedKey] = React.useState("")
   const [error, setError] = React.useState<unknown>(null)
-  const [syncing, setSyncing] = React.useState(false)
+  /** Which sync is running: every supplier, or one supplier's id. */
+  const [syncing, setSyncing] = React.useState<"all" | number | null>(null)
   const [checking, setChecking] = React.useState(false)
   const [selected, setSelected] = React.useState<Set<string | number>>(
     () => new Set()
@@ -325,31 +348,70 @@ export function ListingsPage() {
     }
   }
 
-  const sync = async () => {
-    setSyncing(true)
+  /**
+   * Starts a sync in the background and returns at once; the page follows it
+   * (progress banner, then a toast when it ends). On a server that runs jobs
+   * on the spot (local development) the answer already says how it ended.
+   */
+  const sync = async (providerId?: number) => {
+    setSyncing(providerId ?? "all")
     try {
-      const results = await syncListings()
-      const parts = results.map((r) => {
-        const label = supplierOf(r.provider_id)?.label ?? r.slug
-        if (r.status === "failed") return `${label}: failed (${r.error})`
-        if (r.status === "skipped") return `${label}: keys not set`
-        const fresh = r.created
-          ? ` ${r.created} new${hiddenNew ? " (hidden)" : " (on sale)"},`
-          : ""
-        return `${label}: ${num(r.synced ?? 0)} listings,${fresh} ${num(r.deactivated ?? 0)} removed`
-      })
-      const anyFailed = results.some((r) => r.status === "failed")
-      ;(anyFailed ? toast.warning : toast.success)(
-        "Stock sync finished",
-        parts.join(". ") || "No account supplier to sync."
+      const rows = await syncListings(providerId)
+      const label = (id: number, slug: string) => supplierOf(id)?.label ?? slug
+      const failed = rows.filter((r) => r.status === "failed")
+      const started = rows.filter(
+        (r) => r.status === "queued" || r.status === "ok"
       )
+      const running = rows.filter((r) => r.status === "running")
+      if (failed.length) {
+        toast.warning(
+          "Sync failed",
+          failed
+            .map(
+              (r) => `${label(r.provider_id, r.slug)}: ${r.error ?? "failed"}`
+            )
+            .join(". ")
+        )
+      } else if (started.length) {
+        toast.info(
+          started.length === 1
+            ? `Syncing ${label(started[0].provider_id, started[0].slug)}`
+            : "Syncing the suppliers",
+          "It runs in the background, so you can keep working. The listings refresh when it finishes."
+        )
+      } else if (running.length) {
+        toast.info(
+          "Already syncing",
+          `${running.map((r) => label(r.provider_id, r.slug)).join(", ")} ${running.length > 1 ? "are" : "is"} still being synced.`
+        )
+      } else {
+        toast.info("Nothing to sync", "No supplier has its keys set.")
+      }
       setVersion((v) => v + 1)
     } catch (err) {
-      toast.error("Couldn't sync stock", errorMessage(err))
+      toast.error("Couldn't start the sync", errorMessage(err))
     } finally {
-      setSyncing(false)
+      setSyncing(null)
     }
   }
+
+  // Tell the admin how a background sync ended, and show what it brought in.
+  const wasSyncing = React.useRef<Record<number, boolean>>({})
+  React.useEffect(() => {
+    for (const s of suppliers ?? []) {
+      const st = catalogSyncOf(s)
+      const active = syncIsActive(st)
+      if (wasSyncing.current[s.id] && !active && st) {
+        if (st.status === "ok") {
+          toast.success(`${s.label} synced`, syncSummary(st, hiddenNew))
+        } else {
+          toast.error(`${s.label} sync failed`, st.error ?? "It stopped early.")
+        }
+        setVersion((v) => v + 1)
+      }
+      wasSyncing.current[s.id] = active
+    }
+  }, [suppliers, hiddenNew, toast])
 
   const checkBalances = async () => {
     const list = suppliers ?? []
@@ -561,6 +623,23 @@ export function ListingsPage() {
     .filter((x): x is string => typeof x === "string")
     .sort()
     .pop()
+  const activeSyncs = (suppliers ?? []).filter((s) =>
+    syncIsActive(catalogSyncOf(s))
+  )
+  /** The latest sync of a supplier ended badly, or went quiet without ending. */
+  const brokenSyncs = (suppliers ?? []).flatMap((s) => {
+    const st = catalogSyncOf(s)
+    if (!st || syncIsActive(st) || st.status === "ok") return []
+    return [
+      {
+        supplier: s,
+        message:
+          st.status === "failed"
+            ? (st.error ?? "It failed.")
+            : "It stopped reporting before it finished. If this keeps happening, check that the queue worker is running.",
+      },
+    ]
+  })
   const noneConfigured =
     suppliers !== null &&
     suppliers.length > 0 &&
@@ -582,10 +661,69 @@ export function ListingsPage() {
               {checking ? <Loader2 className="animate-spin" /> : <Wallet />}
               Check balances
             </Button>
-            <Button disabled={syncing} onClick={sync}>
-              {syncing ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-              Sync stock
-            </Button>
+            <div className="flex">
+              <Button
+                disabled={syncing !== null || activeSyncs.length > 0}
+                onClick={() => sync()}
+                className="rounded-r-none"
+              >
+                {syncing === "all" || activeSyncs.length > 0 ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <RefreshCw />
+                )}
+                {activeSyncs.length > 0 ? "Syncing…" : "Sync stock"}
+              </Button>
+              <DropdownMenu
+                triggerLabel="Sync one supplier"
+                triggerClassName={cn(
+                  buttonVariants({ size: "icon" }),
+                  "rounded-l-none border-l-primary-foreground/25",
+                  syncing !== null && "pointer-events-none opacity-50"
+                )}
+                trigger={
+                  typeof syncing === "number" ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <ChevronDown />
+                  )
+                }
+              >
+                <p className="px-2.5 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">
+                  Sync one supplier
+                </p>
+                {(suppliers ?? []).map((s) => {
+                  const at = s.meta?.listings_synced_at
+                  const progress = syncProgressText(catalogSyncOf(s))
+                  return (
+                    <MenuItem
+                      key={s.id}
+                      icon={RefreshCw}
+                      disabled={!s.is_configured || progress !== null}
+                      onClick={() => sync(s.id)}
+                    >
+                      <span className="flex flex-col">
+                        <span>{s.label}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {!s.is_configured
+                            ? "Keys not set"
+                            : progress !== null
+                              ? `Syncing · ${progress}`
+                              : typeof at === "string"
+                                ? `Synced ${timeAgo(at)}`
+                                : "Never synced"}
+                        </span>
+                      </span>
+                    </MenuItem>
+                  )
+                })}
+                {suppliers !== null && suppliers.length === 0 && (
+                  <p className="px-2.5 py-2 text-sm text-muted-foreground">
+                    No account suppliers.
+                  </p>
+                )}
+              </DropdownMenu>
+            </div>
           </>
         }
       />
@@ -604,6 +742,22 @@ export function ListingsPage() {
           </Link>
         </p>
       )}
+      {activeSyncs.map((s) => (
+        <Notice key={s.id} tone="info" title={`Syncing ${s.label}`}>
+          {syncProgressText(catalogSyncOf(s))}. A big catalogue takes a few
+          minutes because the supplier limits how fast it can be read. You can
+          leave this page; the listings refresh when it finishes.
+        </Notice>
+      ))}
+      {brokenSyncs.map(({ supplier, message }) => (
+        <Notice
+          key={supplier.id}
+          tone="warning"
+          title={`${supplier.label}'s last sync didn't finish`}
+        >
+          {message}
+        </Notice>
+      ))}
       {noneConfigured && (
         <Notice tone="warning" title="No account supplier has its keys">
           Syncs skip suppliers without keys and nothing can be bought from them.{" "}

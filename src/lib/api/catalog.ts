@@ -37,6 +37,8 @@ export interface CatalogSync {
   deactivated?: number
   /** New services arrived hidden (boosting.new_services_hidden). */
   hidden_new?: boolean
+  /** A forced resync set this many existing services to the new-services-hidden setting. */
+  visibility_applied?: number
 }
 
 export interface SmmPanel {

@@ -106,7 +106,9 @@ function syncText(s: CatalogSync): string {
     case "ok":
       return `${num(s.synced ?? 0)} services, ${num(s.created ?? 0)} new${
         s.created && s.hidden_new ? " (hidden)" : ""
-      }, ${num(s.deactivated ?? 0)} removed`
+      }, ${num(s.deactivated ?? 0)} removed${
+        s.visibility_applied ? `, ${num(s.visibility_applied)} set to ${s.hidden_new ? "hidden" : "visible"}` : ""
+      }`
   }
 }
 

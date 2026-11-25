@@ -1,44 +1,20 @@
 import * as React from "react"
-import { Link, useNavigate } from "react-router-dom"
-import {
-  Activity,
-  AlertTriangle,
-  Eraser,
-  ExternalLink,
-  PlugZap,
-  KeyRound,
-  ListOrdered,
-  Loader2,
-  MoreHorizontal,
-  Pencil,
-  RefreshCw,
-} from "lucide-react"
+import { Link } from "react-router-dom"
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
-import {
-  Badge,
-  DropdownMenu,
-  Field,
-  Input,
-  MenuItem,
-  MenuSeparator,
-  Select,
-  Switch,
-} from "@/components/ui/kit"
+import { Badge, Select, Switch } from "@/components/ui/kit"
 import { DataTable, type Column } from "@/components/ui/data-table"
 import { Modal, useConfirm } from "@/components/ui/modal"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
-import { ApiError, errorMessage, fieldErrors } from "@/lib/api/client"
+import { errorMessage } from "@/lib/api/client"
 import { getSupplierBalances, type SupplierBalance } from "@/lib/api/dashboard"
 import type { OrderVertical } from "@/lib/api/orders"
 import {
-  catalogLink,
   keysLink,
   listAdminProviders,
   openOrdersLink,
-  clearSupplierCache,
   listSupplierCalls,
-  refreshProviderBalance,
   syncNumberCatalog,
   type SupplierCall,
   updateProvider,
@@ -55,7 +31,6 @@ export function ProvidersPage() {
   usePageTitle("Suppliers")
   const toast = useToast()
   const confirm = useConfirm()
-  const navigate = useNavigate()
 
   const [rows, setRows] = React.useState<AdminProvider[] | null>(null)
   const [balances, setBalances] = React.useState<
@@ -65,8 +40,6 @@ export function ProvidersPage() {
   const [error, setError] = React.useState<unknown>(null)
   const [version, setVersion] = React.useState(0)
   const [vertical, setVertical] = React.useState<"all" | OrderVertical>("all")
-  const [editing, setEditing] = React.useState<AdminProvider | null>(null)
-  const [open, setOpen] = React.useState(false)
   const [busy, setBusy] = React.useState<
     Record<number, "toggle" | "balance" | "sync">
   >({})
@@ -162,57 +135,7 @@ export function ProvidersPage() {
     }
   }
 
-  const checkBalance = async (p: AdminProvider) => {
-    setBusyFor(p.id, "balance")
-    try {
-      const reading = await refreshProviderBalance(p.id)
-      setBalances((b) => ({ ...b, [p.id]: reading }))
-      if (reading.status === "unavailable") {
-        toast.warning(
-          "Connection failed",
-          reading.error ?? "The supplier did not answer."
-        )
-      } else {
-        toast.success(
-          "Connected · balance read",
-          `${p.slug}: ${reading.balance ? money(Number(reading.balance.amount), reading.balance.currency) : "unknown"}`
-        )
-      }
-    } catch (err) {
-      toast.error("Couldn't check the balance", errorMessage(err))
-    } finally {
-      setBusyFor(p.id)
-    }
-  }
-
   const [callsFor, setCallsFor] = React.useState<AdminProvider | null>(null)
-
-  const clearCache = async (p: AdminProvider) => {
-    try {
-      await clearSupplierCache(p.id)
-      toast.success(
-        "Cache cleared",
-        `${p.slug}: prices, stock checks and the balance are read fresh next time.`
-      )
-    } catch (err) {
-      toast.error("Couldn't clear the cache", errorMessage(err))
-    }
-  }
-
-  const syncOne = async (p: AdminProvider) => {
-    setBusyFor(p.id, "sync")
-    try {
-      await syncNumberCatalog(p.slug)
-      toast.success(
-        "Sync queued",
-        `${p.slug}'s services and prices update within a minute.`
-      )
-    } catch (err) {
-      toast.error("Couldn't queue the sync", errorMessage(err))
-    } finally {
-      setBusyFor(p.id)
-    }
-  }
 
   const syncAll = async () => {
     setSyncingAll(true)
@@ -436,7 +359,8 @@ export function ProvidersPage() {
 
       {balanceError && (
         <Notice tone="info" title="Balances didn't load">
-          {balanceError} Use "Test connection" on a row to read one directly.
+          {balanceError} Open a supplier and use "Test connection" to read one
+          directly.
         </Notice>
       )}
 
@@ -444,6 +368,7 @@ export function ProvidersPage() {
         rows={visible}
         columns={columns}
         getKey={(p) => p.id}
+        rowHref={(p) => `/providers/${p.id}`}
         pageSize={20}
         initialSort={{ id: "vertical", dir: "asc" }}
         minWidth={1000}
@@ -465,93 +390,22 @@ export function ProvidersPage() {
             ))}
           </Select>
         }
-        actions={(p) => {
-          const catalog = catalogLink(p)
-          return (
-            <DropdownMenu
-              triggerLabel={`Actions for ${p.slug}`}
-              triggerClassName={buttonVariants({
-                variant: "ghost",
-                size: "icon-sm",
-              })}
-              trigger={<MoreHorizontal />}
-            >
-              <MenuItem
-                icon={Pencil}
-                onClick={() => {
-                  setEditing(p)
-                  setOpen(true)
-                }}
-              >
-                Edit label and order
-              </MenuItem>
-              <MenuItem
-                icon={PlugZap}
-                disabled={Boolean(busy[p.id])}
-                onClick={() => checkBalance(p)}
-              >
-                Test connection (reads balance)
-              </MenuItem>
-              <MenuItem icon={Activity} onClick={() => setCallsFor(p)}>
-                Call log
-              </MenuItem>
-              <MenuItem icon={Eraser} onClick={() => clearCache(p)}>
-                Clear cache
-              </MenuItem>
-              {p.vertical === "numbers" ? (
-                <MenuItem
-                  icon={RefreshCw}
-                  disabled={Boolean(busy[p.id]) || !p.is_configured}
-                  onClick={() => syncOne(p)}
-                >
-                  Sync this server
-                </MenuItem>
-              ) : (
-                catalog && (
-                  <MenuItem
-                    icon={ExternalLink}
-                    onClick={() => navigate(catalog.to)}
-                  >
-                    {catalog.label}
-                  </MenuItem>
-                )
-              )}
-              <MenuSeparator />
-              <MenuItem icon={KeyRound} onClick={() => navigate(keysLink(p))}>
-                {p.vertical === "boosting" ? "Panel keys" : "API keys"}
-              </MenuItem>
-              <MenuItem
-                icon={ListOrdered}
-                onClick={() =>
-                  navigate(`/orders?vertical=${p.vertical}&provider=${p.id}`)
-                }
-              >
-                View orders
-              </MenuItem>
-            </DropdownMenu>
-          )
-        }}
+        actions={(p) => (
+          <Link
+            to={`/providers/${p.id}`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            Actions
+          </Link>
+        )}
       />
 
       <CallLogDialog provider={callsFor} onClose={() => setCallsFor(null)} />
-
-      <EditProviderDialog
-        open={open}
-        onOpenChange={setOpen}
-        provider={editing}
-        onSaved={(p) => {
-          replace(p)
-          toast.success(
-            "Supplier updated",
-            "Customers see the new label right away."
-          )
-        }}
-      />
     </div>
   )
 }
 
-function BalanceCell({
+export function BalanceCell({
   provider: p,
   reading,
   checking,
@@ -604,149 +458,6 @@ function BalanceCell({
   )
 }
 
-function EditProviderDialog({
-  open,
-  onOpenChange,
-  provider,
-  onSaved,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  provider: AdminProvider | null
-  onSaved: (p: AdminProvider) => void
-}) {
-  const [label, setLabel] = React.useState("")
-  const [order, setOrder] = React.useState("")
-  const [errors, setErrors] = React.useState<{
-    label?: string
-    order?: string
-  }>({})
-  const [saving, setSaving] = React.useState(false)
-  const [wasOpen, setWasOpen] = React.useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open && provider) {
-      setLabel(provider.label)
-      setOrder(String(provider.display_order))
-      setErrors({})
-      setSaving(false)
-    }
-  }
-
-  const save = async () => {
-    if (!provider) return
-    const found: { label?: string; order?: string } = {}
-    const trimmed = label.trim()
-    if (!trimmed) found.label = "Enter the label customers will see."
-    else if (trimmed.length > 40)
-      found.label = "Keep it to 40 characters or fewer."
-    const n = Number(order)
-    if (!/^\d+$/.test(order.trim()) || n > 65535)
-      found.order = "Use a whole number from 0 to 65535."
-    setErrors(found)
-    if (found.label || found.order) return
-
-    const change: { label?: string; display_order?: number } = {}
-    if (trimmed !== provider.label) change.label = trimmed
-    if (n !== provider.display_order) change.display_order = n
-    if (!Object.keys(change).length) {
-      onOpenChange(false)
-      return
-    }
-
-    setSaving(true)
-    try {
-      onSaved(await updateProvider(provider.id, change))
-      onOpenChange(false)
-    } catch (err) {
-      const fields = fieldErrors(err, {
-        label: "label",
-        display_order: "order",
-      } as const)
-      if (fields) setErrors(fields)
-      else
-        setErrors({
-          label: err instanceof ApiError ? err.message : errorMessage(err),
-        })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title={provider ? `Edit ${provider.slug}` : "Edit supplier"}
-      description="What customers see for this supplier, and where it sorts."
-      size="sm"
-      locked={saving}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            disabled={saving}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button disabled={saving} onClick={save}>
-            {saving && <Loader2 className="animate-spin" />}
-            Save
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-4 pb-2">
-        <Field
-          label="Customer-facing label"
-          error={errors.label}
-          hint='For example "Server 2". It must not name the supplier.'
-        >
-          <Input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            aria-invalid={Boolean(errors.label)}
-            maxLength={40}
-            autoFocus
-          />
-        </Field>
-        <Field
-          label="Display order"
-          error={errors.order}
-          hint="Lower numbers are listed first within the service."
-        >
-          <Input
-            inputMode="numeric"
-            value={order}
-            onChange={(e) => setOrder(e.target.value)}
-            aria-invalid={Boolean(errors.order)}
-          />
-        </Field>
-        {provider && (
-          <div className="space-y-1.5 rounded-lg border p-3 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Currently</span>
-              <Badge tone={provider.is_enabled ? "success" : "neutral"} dot>
-                {provider.is_enabled ? "On" : "Off"}
-              </Badge>
-            </div>
-            {provider.updated_at && (
-              <div
-                className="flex items-center justify-between"
-                title={fullDateTime(provider.updated_at)}
-              >
-                <span className="text-muted-foreground">Last changed</span>
-                <span>{timeAgo(provider.updated_at)}</span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </Modal>
-  )
-}
-
 /** The last calls made to one supplier: method, path, status and time taken. */
 function CallLogDialog({
   provider,
@@ -754,6 +465,27 @@ function CallLogDialog({
 }: {
   provider: AdminProvider | null
   onClose: () => void
+}) {
+  return (
+    <Modal
+      open={provider !== null}
+      onOpenChange={(o) => !o && onClose()}
+      title={`Call log · ${provider?.slug ?? ""}`}
+      description="Every call to this supplier, newest first. Query strings and bodies are never stored."
+      size="lg"
+    >
+      {provider && <CallLogPanel providerId={provider.id} />}
+    </Modal>
+  )
+}
+
+/** The call log itself, with its filter and paging. Used in the dialog and on the supplier page. */
+export function CallLogPanel({
+  providerId,
+  maxHeight = "55vh",
+}: {
+  providerId: number
+  maxHeight?: string
 }) {
   const [show, setShow] = React.useState<"all" | "failed">("all")
   const [page, setPage] = React.useState(1)
@@ -766,13 +498,11 @@ function CallLogDialog({
   } | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [loadedKey, setLoadedKey] = React.useState<string | null>(null)
-  const id = provider?.id
-  const key = `${id}:${show}:${page}`
+  const key = `${providerId}:${show}:${page}`
 
   React.useEffect(() => {
-    if (!id) return
     const ctrl = new AbortController()
-    listSupplierCalls(id, { show, page, per_page: 50 }, ctrl.signal)
+    listSupplierCalls(providerId, { show, page, per_page: 50 }, ctrl.signal)
       .then((res) => {
         setRows(res.data)
         setMeta(res.meta)
@@ -780,111 +510,102 @@ function CallLogDialog({
       })
       .catch((err) => !ctrl.signal.aborted && setError(errorMessage(err)))
       .finally(
-        () => !ctrl.signal.aborted && setLoadedKey(`${id}:${show}:${page}`)
+        () =>
+          !ctrl.signal.aborted && setLoadedKey(`${providerId}:${show}:${page}`)
       )
     return () => ctrl.abort()
-  }, [id, show, page])
+  }, [providerId, show, page])
   const shown = loadedKey === key ? rows : null
 
   return (
-    <Modal
-      open={provider !== null}
-      onOpenChange={(o) => {
-        if (!o) {
-          onClose()
-          setPage(1)
-          setShow("all")
-        }
-      }}
-      title={`Call log · ${provider?.slug ?? ""}`}
-      description={
-        meta?.logging === false
-          ? "Logging is off (Settings → Orders)."
-          : `Every call to this supplier, newest first, kept ${meta?.keep_days ?? 7} days. Query strings and bodies are never stored.`
-      }
-      size="lg"
-    >
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Select
-            aria-label="Which calls"
-            value={show}
-            onChange={(e) => {
-              setShow(e.target.value as "all" | "failed")
-              setPage(1)
-            }}
-            className="w-44"
-          >
-            <option value="all">All calls</option>
-            <option value="failed">Failed only</option>
-          </Select>
-          <span className="text-xs text-muted-foreground">
-            {meta ? `${meta.total} call${meta.total === 1 ? "" : "s"}` : ""}
-          </span>
-        </div>
-        {error && (
-          <Notice tone="danger" title="Couldn't load the log">
-            {error}
-          </Notice>
-        )}
-        {shown === null && !error ? (
-          <div className="flex justify-center py-8">
-            <Loader2 className="size-5 animate-spin text-primary" />
-          </div>
-        ) : shown && shown.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            No calls logged.
-          </p>
-        ) : (
-          <ul className="max-h-[55vh] divide-y overflow-y-auto rounded-lg border text-sm">
-            {shown?.map((c) => (
-              <li key={c.id} className="space-y-0.5 px-3 py-2">
-                <div className="flex items-center gap-2">
-                  <Badge tone={c.ok ? "success" : "danger"}>
-                    {c.status ?? "No answer"}
-                  </Badge>
-                  <span className="font-mono text-xs">{c.method}</span>
-                  <span
-                    className="min-w-0 flex-1 truncate font-mono text-xs"
-                    title={`${c.host}${c.path}`}
-                  >
-                    {c.path}
-                  </span>
-                  <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                    {c.duration_ms !== null ? `${c.duration_ms} ms · ` : ""}
-                    {timeAgo(c.created_at)}
-                  </span>
-                </div>
-                {c.error && (
-                  <p className="text-xs break-words text-destructive">
-                    {c.error}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {meta && meta.last_page > 1 && (
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Newer
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= meta.last_page}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Older
-            </Button>
-          </div>
-        )}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          aria-label="Which calls"
+          value={show}
+          onChange={(e) => {
+            setShow(e.target.value as "all" | "failed")
+            setPage(1)
+          }}
+          className="w-44"
+        >
+          <option value="all">All calls</option>
+          <option value="failed">Failed only</option>
+        </Select>
+        <span className="text-xs text-muted-foreground">
+          {meta ? `${meta.total} call${meta.total === 1 ? "" : "s"}` : ""}
+          {meta?.logging === false
+            ? " · Logging is off (Settings → Orders)"
+            : meta?.keep_days
+              ? ` · kept ${meta.keep_days} days`
+              : ""}
+        </span>
       </div>
-    </Modal>
+      {error && (
+        <Notice tone="danger" title="Couldn't load the log">
+          {error}
+        </Notice>
+      )}
+      {shown === null && !error ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="size-5 animate-spin text-primary" />
+        </div>
+      ) : shown && shown.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          No calls logged.
+        </p>
+      ) : (
+        <ul
+          style={{ maxHeight }}
+          className="divide-y overflow-y-auto rounded-lg border text-sm"
+        >
+          {shown?.map((c) => (
+            <li key={c.id} className="space-y-0.5 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Badge tone={c.ok ? "success" : "danger"}>
+                  {c.status ?? "No answer"}
+                </Badge>
+                <span className="font-mono text-xs">{c.method}</span>
+                <span
+                  className="min-w-0 flex-1 truncate font-mono text-xs"
+                  title={`${c.host}${c.path}`}
+                >
+                  {c.path}
+                </span>
+                <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                  {c.duration_ms !== null ? `${c.duration_ms} ms · ` : ""}
+                  {timeAgo(c.created_at)}
+                </span>
+              </div>
+              {c.error && (
+                <p className="text-xs break-words text-destructive">
+                  {c.error}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {meta && meta.last_page > 1 && (
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            Newer
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= meta.last_page}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Older
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }

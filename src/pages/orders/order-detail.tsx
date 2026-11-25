@@ -29,6 +29,7 @@ import {
   type AdminOrderDetail,
   type OrderActor,
   type OrderEvent,
+  type OrderSupplierCall,
 } from "@/lib/api/orders"
 import { getUser } from "@/lib/api/users"
 import { NotFoundPage } from "@/pages/errors"
@@ -245,7 +246,7 @@ function OrderDetail({
 
           <VerticalDetails order={order} isAdmin={isAdmin} />
 
-          <Timeline events={order.events} />
+          <Timeline events={order.events} calls={order.supplier_calls} />
         </div>
 
         <div className="min-w-0 space-y-4">
@@ -586,19 +587,132 @@ function actorText(e: OrderEvent) {
     : base
 }
 
-function Timeline({ events }: { events: OrderEvent[] }) {
+type TimelineItem =
+  | { kind: "event"; at: string; event: OrderEvent }
+  | { kind: "call"; at: string; call: OrderSupplierCall }
+
+/**
+ * Events and supplier calls in the order they happened. Times only go to the
+ * second, so within one second the creation event comes first, then the calls,
+ * then the status changes those calls led to.
+ */
+function timelineItems(
+  events: OrderEvent[],
+  calls: OrderSupplierCall[]
+): TimelineItem[] {
+  const rank = (i: TimelineItem) =>
+    i.kind === "call" ? 1 : i.event.from_status === null ? 0 : 2
+  return [
+    ...events.map((event): TimelineItem => ({
+      kind: "event",
+      at: event.created_at,
+      event,
+    })),
+    ...calls.map((call): TimelineItem => ({
+      kind: "call",
+      at: call.created_at,
+      call,
+    })),
+  ].sort(
+    (a, b) =>
+      Date.parse(a.at) - Date.parse(b.at) ||
+      rank(a) - rank(b) ||
+      (a.kind === "call" && b.kind === "call" ? a.call.id - b.call.id : 0)
+  )
+}
+
+function SupplierCallItem({ call: c }: { call: OrderSupplierCall }) {
+  const hasBodies = c.request !== null || c.response !== null
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-[13px] font-medium">Supplier call</span>
+        <Badge tone={c.ok ? "success" : "danger"}>
+          {c.status ?? "No answer"}
+        </Badge>
+        <span className="font-mono text-xs">{c.method}</span>
+        <span
+          className="min-w-0 truncate font-mono text-xs"
+          title={`${c.host}${c.path}`}
+        >
+          {c.path}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {c.duration_ms !== null ? `${c.duration_ms} ms · ` : ""}
+          {dateTime(c.created_at)}
+        </span>
+      </div>
+      {c.error && (
+        <p className="mt-1 text-xs break-words text-destructive">{c.error}</p>
+      )}
+      {hasBodies && (
+        <details className="mt-1.5 text-xs">
+          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+            Request and response
+          </summary>
+          <div className="mt-1.5 space-y-2">
+            {c.request && (
+              <div>
+                <p className="mb-1 font-medium text-muted-foreground">
+                  Sent to the supplier
+                </p>
+                <JsonBlock value={c.request} />
+              </div>
+            )}
+            {c.response && (
+              <div>
+                <p className="mb-1 font-medium text-muted-foreground">
+                  The supplier's answer
+                </p>
+                <JsonBlock value={c.response} />
+              </div>
+            )}
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function Timeline({
+  events,
+  calls = [],
+}: {
+  events: OrderEvent[]
+  calls?: OrderSupplierCall[]
+}) {
+  const items = timelineItems(events, calls)
   return (
     <SectionCard
       title="Timeline"
-      description="Every status change and note, who made it and why."
+      description={
+        calls.length > 0
+          ? "Every status change, note and supplier call, who made it and why. Keys are removed from what is shown."
+          : "Every status change and note, who made it and why."
+      }
     >
-      {events.length === 0 ? (
+      {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">No events recorded.</p>
       ) : (
         <ol>
-          {events.map((e, i) => {
+          {items.map((item, i) => {
+            const last = i === items.length - 1
+            if (item.kind === "call") {
+              return (
+                <li
+                  key={`call-${item.call.id}`}
+                  className="relative flex gap-3 pb-5 last:pb-0"
+                >
+                  {!last && (
+                    <span className="absolute top-5 left-[7px] h-full w-px bg-border" />
+                  )}
+                  <span className="relative mx-[3px] mt-1.5 size-2.5 shrink-0 rounded-[3px] border-2 border-info bg-card" />
+                  <SupplierCallItem call={item.call} />
+                </li>
+              )
+            }
+            const e = item.event
             const change = e.from_status !== e.to_status
-            const last = i === events.length - 1
             const data =
               e.data && Object.keys(e.data).length > 0 ? e.data : null
             return (

@@ -129,6 +129,27 @@ export interface OrderEvent {
   created_at: string
 }
 
+/**
+ * One call made to the supplier for this order (admins only). `request` and
+ * `response` hold what was sent and answered with keys removed and long
+ * answers cut; they are null for eSIM and account orders, for calls that
+ * never got an answer, and when the setting is off (Settings → Orders).
+ */
+export interface OrderSupplierCall {
+  id: number
+  method: string
+  host: string
+  path: string
+  /** null: the supplier never answered. */
+  status: number | null
+  duration_ms: number | null
+  ok: boolean
+  error: string | null
+  request: string | null
+  response: string | null
+  created_at: string
+}
+
 /* Vertical details, as the handlers return them for staff. */
 
 export interface NumberDetails {
@@ -229,6 +250,8 @@ export interface AccountDetails {
 export interface AdminOrderDetail extends AdminOrder {
   details: Record<string, unknown>
   events: OrderEvent[]
+  /** Admins only: absent for assistants. */
+  supplier_calls?: OrderSupplierCall[]
 }
 
 export interface OrderFilters {

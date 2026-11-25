@@ -3,10 +3,10 @@ import { useToast } from "@/components/ui/toast"
 import { wait } from "@/data/common"
 
 /** Sets the browser tab title for a page. */
-export function usePageTitle(title: string) {
+export function usePageTitle(title: string, enabled = true) {
   React.useEffect(() => {
-    document.title = `${title} · GoFlexa Admin`
-  }, [title])
+    if (enabled) document.title = `${title} · GoFlexa Admin`
+  }, [title, enabled])
 }
 
 /**

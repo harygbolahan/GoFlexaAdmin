@@ -127,23 +127,71 @@ export const bulkHideListings = (ids: number[], hidden: boolean) =>
     body: { ids, hidden },
   })
 
+/** What the sync request answered for one supplier. */
 export interface ListingSyncRow {
   provider_id: number
   slug: string
-  status: "synced" | "skipped" | "failed"
-  synced?: number
-  created?: number
-  deactivated?: number
-  categories?: number
+  /**
+   * queued: started in the background; running: it already was; skipped: no
+   * keys. ok/failed only when the server runs jobs on the spot (local dev).
+   */
+  status: "queued" | "running" | "skipped" | "ok" | "failed"
   error?: string
 }
 
-/** Syncs every account supplier now (or one). 502 when all of them failed. */
+/**
+ * Starts a sync of every account supplier (or one) in the background and
+ * returns at once: a big catalogue takes minutes. Follow it with
+ * catalogSyncOf() on the suppliers.
+ */
 export const syncListings = (providerId?: number) =>
   api<ListingSyncRow[]>("/admin/accounts/sync", {
     method: "POST",
     body: providerId ? { provider_id: providerId } : {},
   })
+
+/** A supplier's latest catalogue sync (provider meta `catalog_sync`). */
+export interface CatalogSyncState {
+  status: "queued" | "running" | "ok" | "failed"
+  /** The last word from it: queued, a finished page, the end. */
+  at: string
+  started_at?: string
+  /** Pages read so far, and how many there are, while running. */
+  page?: number
+  pages?: number | null
+  error?: string
+  synced?: number
+  created?: number
+  deactivated?: number
+  categories?: number
+  mapped?: number
+  categories_created?: number
+}
+
+export function catalogSyncOf(
+  p: Pick<AdminProvider, "meta">
+): CatalogSyncState | null {
+  const s = p.meta?.catalog_sync as CatalogSyncState | undefined
+  return s && typeof s.status === "string" ? s : null
+}
+
+/**
+ * Queued or running, and heard from lately. Mirrors the server: a running
+ * sync reports after every page, a queued one is picked up within a minute,
+ * so silence means it died or no worker is running.
+ */
+export function syncIsActive(s: CatalogSyncState | null): boolean {
+  if (!s || (s.status !== "queued" && s.status !== "running")) return false
+  const limitMinutes = s.status === "queued" ? 15 : 10
+  return Date.now() - new Date(s.at).getTime() < limitMinutes * 60_000
+}
+
+/** "Syncing, page 3 of 12", "Queued"... or null when none is going. */
+export function syncProgressText(s: CatalogSyncState | null): string | null {
+  if (!syncIsActive(s)) return null
+  if (s!.status === "queued") return "Queued"
+  return s!.pages ? `Page ${s!.page ?? 0} of ${s!.pages}` : "Starting"
+}
 
 export const listingTitle = (l: AccountListing) => l.display_title ?? l.title
 

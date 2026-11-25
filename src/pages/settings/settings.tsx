@@ -290,23 +290,101 @@ export function SettingsGroupPage() {
   )
 }
 
+/**
+ * One supplier's keys and settings, editable inline on its own page: every
+ * setting in `group` whose key starts with `prefix` (e.g. "numbers.fivesim_").
+ */
+export function SupplierSettings({
+  group,
+  prefix,
+  title,
+  description,
+}: {
+  group: string
+  prefix: string
+  title: string
+  description?: string
+}) {
+  const [settings, setSettings] = React.useState<Setting[] | null>(null)
+  const [error, setError] = React.useState<unknown>(null)
+  const [version, setVersion] = React.useState(0)
+
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    getSettingsGroup(group, ctrl.signal)
+      .then((s) => {
+        setSettings(s)
+        setError(null)
+      })
+      .catch((err) => !ctrl.signal.aborted && setError(err))
+    return () => ctrl.abort()
+  }, [group, version])
+
+  const embedded = React.useMemo<Embedded>(
+    () => ({
+      match: (s) => s.key.startsWith(prefix),
+      title,
+      description,
+    }),
+    [prefix, title, description]
+  )
+
+  if (!settings) {
+    return (
+      <LoadState
+        error={error}
+        what="the supplier's settings"
+        onRetry={() => setVersion((v) => v + 1)}
+      />
+    )
+  }
+  if (!settings.some(embedded.match)) {
+    return (
+      <Notice title="No settings of its own">
+        This supplier has nothing to configure here.
+      </Notice>
+    )
+  }
+  return (
+    <GroupForm
+      group={group}
+      settings={settings}
+      onSettings={setSettings}
+      embedded={embedded}
+    />
+  )
+}
+
 interface PlacedField {
   setting: Setting
   layout: FieldLayout
 }
 
+/** Shows only some of a group's settings, inline on another page. */
+interface Embedded {
+  match: (s: Setting) => boolean
+  title: string
+  description?: string
+}
+
 function GroupForm({
   group,
-  settings,
+  settings: allSettings,
   onSettings,
+  embedded,
 }: {
   group: string
   settings: Setting[]
   onSettings: (s: Setting[]) => void
+  embedded?: Embedded
 }) {
   const layout = groupLayout(group)
   const label = layout?.label ?? labelFromName(group)
-  usePageTitle(`${label} settings`)
+  usePageTitle(`${label} settings`, !embedded)
+  const settings = React.useMemo(
+    () => (embedded ? allSettings.filter(embedded.match) : allSettings),
+    [allSettings, embedded]
+  )
   const toast = useToast()
   const confirm = useConfirm()
 
@@ -349,8 +427,17 @@ function GroupForm({
       }))
     if (rest.length)
       out.push({ title: layout ? "Other" : "Settings", fields: rest })
+    if (embedded) {
+      return [
+        {
+          title: embedded.title,
+          description: embedded.description,
+          fields: out.flatMap((sec) => sec.fields),
+        },
+      ]
+    }
     return out
-  }, [layout, byKey, settings])
+  }, [layout, byKey, settings, embedded])
 
   const current = (key: string): FormValue =>
     key in edits ? edits[key] : base[key]
@@ -542,12 +629,9 @@ function GroupForm({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        back={{ to: "/settings", label: "Settings" }}
-        title={label}
-        description={layout?.description}
-        meta={
-          dirty ? (
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {dirty ? (
             <Badge tone="warning" dot>
               {dirtyKeys.length} unsaved change{dirtyKeys.length > 1 ? "s" : ""}
             </Badge>
@@ -555,10 +639,8 @@ function GroupForm({
             <Badge tone="success" dot>
               All changes saved
             </Badge>
-          )
-        }
-        actions={
-          <>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               disabled={!dirty || saving}
@@ -570,9 +652,42 @@ function GroupForm({
               {saving ? <Loader2 className="animate-spin" /> : <Save />}
               Save changes
             </Button>
-          </>
-        }
-      />
+          </div>
+        </div>
+      ) : (
+        <PageHeader
+          back={{ to: "/settings", label: "Settings" }}
+          title={label}
+          description={layout?.description}
+          meta={
+            dirty ? (
+              <Badge tone="warning" dot>
+                {dirtyKeys.length} unsaved change
+                {dirtyKeys.length > 1 ? "s" : ""}
+              </Badge>
+            ) : (
+              <Badge tone="success" dot>
+                All changes saved
+              </Badge>
+            )
+          }
+          actions={
+            <>
+              <Button
+                variant="outline"
+                disabled={!dirty || saving}
+                onClick={discard}
+              >
+                <RotateCcw /> Discard
+              </Button>
+              <Button disabled={!dirty || saving} onClick={save}>
+                {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                Save changes
+              </Button>
+            </>
+          }
+        />
+      )}
 
       {settings.some((s) => s.is_secret) && (
         <Notice title="Keys and secrets are write-only">

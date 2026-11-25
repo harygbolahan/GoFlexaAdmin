@@ -685,7 +685,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           {
             key: "data.vicom_plan_types",
             label: "Plan types to sync",
-            hint: "Vicom plan types to bring in, e.g. SME, GIFTING, CORPORATE.",
+            hint: "Vicom plan types to bring in, e.g. SME, GIFTING, CORPORATE. Empty: every type.",
             editor: { kind: "tags", placeholder: "e.g. GIFTING" },
           },
           { key: "data.vicom_balance_path", label: "Balance path" },
@@ -700,7 +700,13 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "data.msorg_api_key", label: "API token" },
           { key: "data.msorg_base_url", label: "Base URL" },
           { key: "data.msorg_requery_path", label: "Status check path" },
+          { key: "data.msorg_webhook_secret", label: "Webhook signing secret" },
           { key: "data.msorg_balance_path", label: "Balance path" },
+          {
+            key: "data.msorg_plans_path",
+            label: "Plan list path",
+            hint: "The plan list comes with the user endpoint (Dataplans).",
+          },
           { key: "data.msorg_data_path", label: "Data purchase path" },
           { key: "data.msorg_airtime_path", label: "Airtime purchase path" },
         ],
@@ -790,6 +796,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             unit: "min",
           },
           { key: "accounts.new_listings_hidden", label: "Hide new listings" },
+          { key: "accounts.auto_map_categories", label: "Auto-map categories" },
           {
             key: "accounts.default_warranty_hours",
             label: "Default warranty",

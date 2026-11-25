@@ -242,8 +242,9 @@ export function CopyButton({
 /** Monospace value with a copy button, for ids and references. */
 export function Mono({ children, copy }: { children: string; copy?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1">
-      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[12px]">
+    <span className="inline-flex max-w-full items-start gap-1">
+      {/* break-all: a token with no spaces (a refresh token, a hash) must wrap inside its box, not run past the card. */}
+      <code className="min-w-0 rounded bg-muted px-1.5 py-0.5 text-left font-mono text-[12px] break-all">
         {children}
       </code>
       {copy && <CopyButton text={children} />}

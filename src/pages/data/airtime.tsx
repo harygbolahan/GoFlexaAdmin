@@ -381,7 +381,7 @@ const ENDPOINTS: {
     name: "plans_path",
     label: "Plan list",
     hint: "GET: the plans we sync.",
-    suppliers: ["vicom"],
+    suppliers: ["vicom", "msorg"],
   },
   { name: "data_path", label: "Buy data", hint: "POST: a data purchase." },
   {
