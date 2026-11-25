@@ -74,9 +74,27 @@ export const clearSupplierCache = (id: number) =>
 export const listAdminProviders = (signal?: AbortSignal) =>
   api<AdminProvider[]>("/admin/providers", { signal })
 
+/** Accent colours a server card can have (the backend's UpdateProviderRequest::COLORS). */
+export const SERVER_COLORS = [
+  { key: "orange", label: "Orange", swatch: "bg-orange-500" },
+  { key: "blue", label: "Blue", swatch: "bg-blue-500" },
+  { key: "green", label: "Green", swatch: "bg-emerald-500" },
+  { key: "purple", label: "Purple", swatch: "bg-violet-500" },
+  { key: "pink", label: "Pink", swatch: "bg-pink-500" },
+  { key: "red", label: "Red", swatch: "bg-red-500" },
+  { key: "slate", label: "Grey", swatch: "bg-slate-600" },
+] as const
+
 export const updateProvider = (
   id: number,
-  change: Partial<Pick<AdminProvider, "is_enabled" | "label" | "display_order">>
+  change: Partial<
+    Pick<AdminProvider, "is_enabled" | "label" | "display_order">
+  > & {
+    /** Number servers: the line under the server's name on the customer's server list ("" clears it). */
+    description?: string | null
+    /** Number servers: the card's accent colour (null clears it). */
+    color?: string | null
+  }
 ) =>
   api<AdminProvider>(`/admin/providers/${id}`, {
     method: "PATCH",
@@ -86,6 +104,25 @@ export const updateProvider = (
 /** Reads the balance now (on or off) and refreshes the dashboard's reading. */
 export const refreshProviderBalance = (id: number) =>
   api<SupplierBalance>(`/admin/providers/${id}/balance`, { method: "POST" })
+
+/** One country 5SIM sells in, for the "countries sold" checklist. */
+export interface FiveSimCountry {
+  /** The name 5SIM's price list and purchases use, e.g. "england". */
+  code: string
+  name: string
+  iso: string | null
+  /** Switched on in numbers.fivesim_countries. */
+  selected: boolean
+  /** Services in the catalogue for it right now. */
+  services: number
+}
+
+/** Every country 5SIM sells in (cached a day by the backend; `refresh` asks 5SIM again). */
+export const listFiveSimCountries = (refresh = false, signal?: AbortSignal) =>
+  api<FiveSimCountry[]>("/admin/numbers/fivesim-countries", {
+    query: refresh ? { refresh: 1 } : undefined,
+    signal,
+  })
 
 /** Queues a number catalogue sync: one server by slug, or all. */
 export const syncNumberCatalog = (slug?: string) =>

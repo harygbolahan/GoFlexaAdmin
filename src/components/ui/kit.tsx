@@ -193,19 +193,22 @@ export function Checkbox({
   indeterminate,
   onCheckedChange,
   label,
+  disabled,
 }: {
   checked: boolean
   indeterminate?: boolean
   onCheckedChange: (checked: boolean) => void
   label: string
+  disabled?: boolean
 }) {
   return (
     <CheckboxPrimitive.Root
       checked={checked}
       indeterminate={indeterminate}
       onCheckedChange={onCheckedChange}
+      disabled={disabled}
       aria-label={label}
-      className="flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border border-input bg-background transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 data-[checked]:border-primary data-[checked]:bg-primary data-[indeterminate]:border-primary data-[indeterminate]:bg-primary"
+      className="flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border border-input bg-background transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 data-[checked]:border-primary data-[checked]:bg-primary data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[indeterminate]:border-primary data-[indeterminate]:bg-primary"
     >
       <CheckboxPrimitive.Indicator className="text-white">
         {indeterminate ? (

@@ -33,6 +33,7 @@ import {
   openOrdersLink,
   refreshProviderBalance,
   settingsScope,
+  SERVER_COLORS,
   syncNumberCatalog,
   updateProvider,
   type AdminProvider,
@@ -410,7 +411,7 @@ function ProviderDetail({ id }: { id: number }) {
         </Card>
 
         <DisplayCard
-          key={`${p.label}:${p.display_order}`}
+          key={`${p.label}:${p.display_order}:${String(p.meta?.description ?? "")}:${String(p.meta?.color ?? "")}`}
           p={p}
           onSaved={replace}
         />
@@ -511,7 +512,10 @@ function Row({
   )
 }
 
-/** The customer-facing label and the sort order, saved together. */
+/**
+ * The customer-facing label and the sort order, saved together. Number
+ * servers also get the card text and colour users see when choosing a server.
+ */
 function DisplayCard({
   p,
   onSaved,
@@ -522,29 +526,44 @@ function DisplayCard({
   const toast = useToast()
   const [label, setLabel] = React.useState(p.label)
   const [order, setOrder] = React.useState(String(p.display_order))
+  const isNumbers = p.vertical === "numbers"
+  const savedDescription = String(p.meta?.description ?? "")
+  const savedColor = String(p.meta?.color ?? "")
+  const [description, setDescription] = React.useState(savedDescription)
+  const [color, setColor] = React.useState(savedColor)
   const [errors, setErrors] = React.useState<{
     label?: string
     order?: string
+    description?: string
   }>({})
   const [saving, setSaving] = React.useState(false)
 
   const trimmed = label.trim()
   const n = Number(order)
-  const dirty = trimmed !== p.label || order.trim() !== String(p.display_order)
+  const dirty =
+    trimmed !== p.label ||
+    order.trim() !== String(p.display_order) ||
+    (isNumbers &&
+      (description.trim() !== savedDescription || color !== savedColor))
 
   const save = async () => {
-    const found: { label?: string; order?: string } = {}
+    const found: { label?: string; order?: string; description?: string } = {}
     if (!trimmed) found.label = "Enter the label customers will see."
     else if (trimmed.length > 40)
       found.label = "Keep it to 40 characters or fewer."
     if (!/^\d+$/.test(order.trim()) || n > 65535)
       found.order = "Use a whole number from 0 to 65535."
+    if (description.trim().length > 160)
+      found.description = "Keep it to 160 characters or fewer."
     setErrors(found)
-    if (found.label || found.order) return
+    if (found.label || found.order || found.description) return
 
-    const change: { label?: string; display_order?: number } = {}
+    const change: Parameters<typeof updateProvider>[1] = {}
     if (trimmed !== p.label) change.label = trimmed
     if (n !== p.display_order) change.display_order = n
+    if (isNumbers && description.trim() !== savedDescription)
+      change.description = description.trim()
+    if (isNumbers && color !== savedColor) change.color = color || null
 
     setSaving(true)
     try {
@@ -557,6 +576,7 @@ function DisplayCard({
       const fields = fieldErrors(err, {
         label: "label",
         display_order: "order",
+        description: "description",
       } as const)
       if (fields) setErrors(fields)
       else
@@ -572,7 +592,11 @@ function DisplayCard({
     <Card>
       <CardHeader
         title="What customers see"
-        description="The label and where it sorts."
+        description={
+          isNumbers
+            ? "The name, the line under it, its colour and where it sorts on the server list."
+            : "The label and where it sorts."
+        }
       />
       <div className="space-y-4 px-5 pb-5">
         <Field
@@ -587,6 +611,42 @@ function DisplayCard({
             maxLength={40}
           />
         </Field>
+        {isNumbers && (
+          <>
+            <Field
+              label="Short description"
+              error={errors.description}
+              hint='Shown under the server name, e.g. "Fast US numbers with instant delivery". It must not name the supplier. Leave empty for none.'
+            >
+              <Input
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                aria-invalid={Boolean(errors.description)}
+                maxLength={160}
+              />
+            </Field>
+            <Field
+              label="Card colour"
+              hint="The icon colour on the server list. Orange is the default."
+            >
+              <div className="flex flex-wrap gap-2">
+                {SERVER_COLORS.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    title={c.label}
+                    aria-label={c.label}
+                    aria-pressed={color === c.key}
+                    onClick={() => setColor(c.key)}
+                    className={`size-8 rounded-full ${c.swatch} ring-offset-2 ring-offset-background ${
+                      color === c.key ? "ring-2 ring-foreground" : ""
+                    }`}
+                  />
+                ))}
+              </div>
+            </Field>
+          </>
+        )}
         <Field
           label="Display order"
           error={errors.order}

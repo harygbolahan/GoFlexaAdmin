@@ -516,10 +516,16 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Reuse live prices for",
             unit: "sec",
           },
+          {
+            key: "numbers.catalog_cache_seconds",
+            label: "Keep catalogue pages ready for",
+            hint: "Customers browse ready-made pages instead of re-reading and re-pricing the catalogue each time. Syncs, price changes and hiding a service refresh them at once; this is the longest they are kept. 0 turns it off.",
+            unit: "sec",
+          },
         ],
       },
       {
-        title: "Server 1 (DaisySMS)",
+        title: "DaisySMS",
         fields: [
           { key: "numbers.daisysms_api_key", label: "API key" },
           { key: "numbers.daisysms_base_url", label: "Base URL" },
@@ -548,16 +554,16 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         ],
       },
       {
-        title: "Server 2 (5SIM)",
+        title: "5SIM",
         fields: [
           { key: "numbers.fivesim_api_key", label: "API key" },
           { key: "numbers.fivesim_base_url", label: "Base URL" },
           { key: "numbers.fivesim_currency", label: "Account currency" },
           {
             key: "numbers.fivesim_countries",
-            label: "Countries sold",
-            hint: "5SIM country names, in lowercase, e.g. usa, england, canada.",
-            editor: { kind: "tags", lower: true, placeholder: "e.g. canada" },
+            label: "Countries shown to customers",
+            hint: "Tick the countries customers can buy numbers in. Each one is synced from 5SIM, so keep the list to the countries you need.",
+            editor: { kind: "fivesim-countries", max: 50 },
           },
           {
             key: "numbers.fivesim_catalog_ttl_minutes",
@@ -567,7 +573,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         ],
       },
       {
-        title: "Server 3 (PVADeals)",
+        title: "PVADeals",
         fields: [
           { key: "numbers.pvadeals_api_key", label: "API key" },
           { key: "numbers.pvadeals_base_url", label: "Base URL" },
@@ -592,7 +598,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         ],
       },
       {
-        title: "Server 4 (TextVerified)",
+        title: "TextVerified",
         fields: [
           { key: "numbers.textverified_api_username", label: "API username" },
           { key: "numbers.textverified_api_key", label: "API key" },
@@ -1023,7 +1029,11 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             key: "auth.require_email_verification",
             label: "Require email verification",
           },
-          { key: "auth.allow_username_change", label: "Allow username change" },
+          {
+            key: "auth.allow_username_change",
+            label: "Allow name and username changes",
+            hint: "On: users can change their full name any time and their username once. Off: both are locked for everyone (admins can still edit a user from their page).",
+          },
           {
             key: "auth.check_breached_passwords",
             label: "Check breached passwords",

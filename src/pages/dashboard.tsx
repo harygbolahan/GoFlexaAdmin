@@ -2,18 +2,15 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import {
   AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
   Banknote,
   ChevronRight,
   DollarSign,
   LifeBuoy,
   Loader2,
-  Minus,
-  PiggyBank,
   RefreshCcw,
   RotateCw,
   ShoppingCart,
+  UserPlus,
   Users,
 } from "lucide-react"
 import { useAuth } from "@/auth/auth"
@@ -74,12 +71,6 @@ function timeAgo(iso: string): string {
         month: "short",
         day: "numeric",
       })
-}
-
-/** Change against the previous period in %, or null when there was nothing to compare with. */
-function change(current: number, previous: number): number | null {
-  if (previous === 0) return current === 0 ? 0 : null
-  return ((current - previous) / Math.abs(previous)) * 100
 }
 
 /* --------------------------------- Page ----------------------------------- */
@@ -258,51 +249,41 @@ export function DashboardPage() {
 /* ------------------------------- Stat cards -------------------------------- */
 
 function StatCards({ data }: { data: Dashboard }) {
-  const { totals } = data
+  const { overview } = data
   const stats: {
     label: string
     value: string
-    current: number
-    previous: number
+    note: string
     icon: React.ElementType
-  }[] = []
+  }[] = [
+    {
+      label: "Total users",
+      value: num(overview.total_users),
+      note: "Customers on the platform",
+      icon: Users,
+    },
+  ]
 
-  if (totals.revenue) {
-    const cur = Number(totals.revenue.current.amount)
-    const prev = Number(totals.revenue.previous.amount)
+  if (overview.total_revenue) {
     stats.push({
-      label: "Revenue",
-      value: usd(cur),
-      current: cur,
-      previous: prev,
+      label: "Total revenue",
+      value: usd(Number(overview.total_revenue.amount)),
+      note: "All time, after refunds",
       icon: DollarSign,
-    })
-  }
-  if (totals.profit) {
-    const cur = Number(totals.profit.current.amount)
-    const prev = Number(totals.profit.previous.amount)
-    stats.push({
-      label: "Profit",
-      value: usd(cur),
-      current: cur,
-      previous: prev,
-      icon: PiggyBank,
     })
   }
   stats.push(
     {
-      label: "Orders",
-      value: num(totals.orders.current),
-      current: totals.orders.current,
-      previous: totals.orders.previous,
+      label: "Total orders",
+      value: num(overview.total_orders),
+      note: "All time",
       icon: ShoppingCart,
     },
     {
-      label: "New users",
-      value: num(totals.new_users.current),
-      current: totals.new_users.current,
-      previous: totals.new_users.previous,
-      icon: Users,
+      label: "New users today",
+      value: num(overview.new_users_today),
+      note: "Signed up since midnight (UTC)",
+      icon: UserPlus,
     }
   )
 
@@ -314,7 +295,7 @@ function StatCards({ data }: { data: Dashboard }) {
       )}
     >
       {stats.map((s) => (
-        <StatCard key={s.label} {...s} days={data.days} />
+        <StatCard key={s.label} {...s} />
       ))}
     </div>
   )
@@ -323,32 +304,14 @@ function StatCards({ data }: { data: Dashboard }) {
 function StatCard({
   label,
   value,
-  current,
-  previous,
-  days,
+  note,
   icon: Icon,
 }: {
   label: string
   value: string
-  current: number
-  previous: number
-  days: number
+  note: string
   icon: React.ElementType
 }) {
-  const delta = change(current, previous)
-  const Arrow =
-    delta === null || delta > 0
-      ? ArrowUpRight
-      : delta < 0
-        ? ArrowDownRight
-        : Minus
-  const tone =
-    delta === null || delta > 0
-      ? "text-success"
-      : delta < 0
-        ? "text-destructive"
-        : "text-muted-foreground"
-
   return (
     <Card className="p-4 sm:p-5">
       <div className="flex items-center justify-between">
@@ -362,21 +325,7 @@ function StatCard({
       <p className="mt-3 truncate font-heading text-2xl font-semibold tabular-nums sm:text-[28px]">
         {value}
       </p>
-      <p
-        className={cn(
-          "mt-1 flex flex-wrap items-center gap-x-1 text-xs font-medium",
-          tone
-        )}
-        title={`Previous ${days} days: ${label === "Revenue" || label === "Profit" ? usd(previous) : num(previous)}`}
-      >
-        <Arrow className="size-3.5" />
-        {delta === null
-          ? "New"
-          : `${Math.abs(delta) >= 10 ? Math.round(Math.abs(delta)) : Math.abs(delta).toFixed(1)}%`}
-        <span className="font-normal text-muted-foreground">
-          vs previous {days} days
-        </span>
-      </p>
+      <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </Card>
   )
 }

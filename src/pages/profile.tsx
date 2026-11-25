@@ -25,7 +25,10 @@ import {
 } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import { useAuth } from "@/auth/auth"
-import { RecoveryCodes, TwoFactorSetupFlow } from "@/components/auth/two-factor-setup"
+import {
+  RecoveryCodes,
+  TwoFactorSetupFlow,
+} from "@/components/auth/two-factor-setup"
 import { authApi } from "@/lib/api/auth"
 import { errorMessage, fieldErrors } from "@/lib/api/client"
 import { usePublicConfig } from "@/lib/api/config"
@@ -69,13 +72,17 @@ export function ProfilePage() {
   const confirm = useConfirm()
 
   const [pw, setPw] = React.useState({ current: "", next: "", confirm: "" })
-  const [pwError, setPwError] = React.useState<Partial<Record<string, string>>>({})
+  const [pwError, setPwError] = React.useState<Partial<Record<string, string>>>(
+    {}
+  )
   const [pwBusy, setPwBusy] = React.useState(false)
 
   const [tfa, setTfa] = React.useState<TwoFactorMode>({ kind: "idle" })
   const [tfaPassword, setTfaPassword] = React.useState("")
   const [tfaCode, setTfaCode] = React.useState("")
-  const [tfaError, setTfaError] = React.useState<Partial<Record<string, string>>>({})
+  const [tfaError, setTfaError] = React.useState<
+    Partial<Record<string, string>>
+  >({})
   const [tfaBusy, setTfaBusy] = React.useState(false)
 
   if (!user) return null
@@ -84,7 +91,8 @@ export function ProfilePage() {
     e.preventDefault()
     const found: Record<string, string> = {}
     if (!pw.current) found.current = "Enter your current password."
-    if (pw.next.length < MIN_PASSWORD) found.next = `Use at least ${MIN_PASSWORD} characters.`
+    if (pw.next.length < MIN_PASSWORD)
+      found.next = `Use at least ${MIN_PASSWORD} characters.`
     if (pw.confirm !== pw.next) found.confirm = "The passwords do not match."
     setPwError(found)
     if (Object.keys(found).length) return
@@ -109,13 +117,17 @@ export function ProfilePage() {
   const signOutEverywhere = async () => {
     const ok = await confirm({
       title: "Sign out of every device?",
-      description: "This also signs you out here. You'll need your password and 2FA code to sign back in.",
+      description:
+        "This also signs you out here. You'll need your password and 2FA code to sign back in.",
       confirmLabel: "Sign out everywhere",
       tone: "danger",
     })
     if (!ok) return
     await signOut({ all: true })
-    navigate("/login", { replace: true, state: { notice: "You were signed out of every device." } })
+    navigate("/login", {
+      replace: true,
+      state: { notice: "You were signed out of every device." },
+    })
   }
 
   const openTfa = (mode: TwoFactorMode) => {
@@ -129,7 +141,8 @@ export function ProfilePage() {
     e.preventDefault()
     const found: Record<string, string> = {}
     if (!tfaPassword) found.password = "Enter your password."
-    if (!tfaCode.trim()) found.code = "Enter a code from the app or a recovery code."
+    if (!tfaCode.trim())
+      found.code = "Enter a code from the app or a recovery code."
     setTfaError(found)
     if (Object.keys(found).length) return
     setTfaBusy(true)
@@ -157,10 +170,15 @@ export function ProfilePage() {
     try {
       const res = await authApi.regenerateRecoveryCodes(tfaPassword)
       openTfa({ kind: "codes", codes: res.recovery_codes })
-      toast.success("New recovery codes created", "The old ones no longer work.")
+      toast.success(
+        "New recovery codes created",
+        "The old ones no longer work."
+      )
     } catch (err) {
       setTfaError(
-        fieldErrors(err, { password: "password" }) ?? { password: errorMessage(err) }
+        fieldErrors(err, { password: "password" }) ?? {
+          password: errorMessage(err),
+        }
       )
     } finally {
       setTfaBusy(false)
@@ -262,7 +280,11 @@ export function ProfilePage() {
             <Button onClick={() => openTfa({ kind: "idle" })}>Done</Button>
           </div>
         ) : tfa.kind === "disable" ? (
-          <form onSubmit={disableTwoFactor} noValidate className="max-w-md space-y-4">
+          <form
+            onSubmit={disableTwoFactor}
+            noValidate
+            className="max-w-md space-y-4"
+          >
             <Notice tone="warning">
               Your account will only be protected by your password. If staff 2FA
               is required, you'll be asked to set it up again straight away (use
@@ -296,13 +318,21 @@ export function ProfilePage() {
                 {tfaBusy && <Loader2 className="animate-spin" />}
                 Turn off 2FA
               </Button>
-              <Button type="button" variant="ghost" onClick={() => openTfa({ kind: "idle" })}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => openTfa({ kind: "idle" })}
+              >
                 Cancel
               </Button>
             </div>
           </form>
         ) : tfa.kind === "regenerate" ? (
-          <form onSubmit={regenerateCodes} noValidate className="max-w-md space-y-4">
+          <form
+            onSubmit={regenerateCodes}
+            noValidate
+            className="max-w-md space-y-4"
+          >
             <p className="text-sm text-muted-foreground">
               New codes replace the old ones, which stop working at once.
             </p>
@@ -321,7 +351,11 @@ export function ProfilePage() {
                 {tfaBusy && <Loader2 className="animate-spin" />}
                 Create new codes
               </Button>
-              <Button type="button" variant="ghost" onClick={() => openTfa({ kind: "idle" })}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => openTfa({ kind: "idle" })}
+              >
                 Cancel
               </Button>
             </div>
@@ -333,17 +367,22 @@ export function ProfilePage() {
               Your account asks for a code at every sign-in.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => openTfa({ kind: "regenerate" })}>
+              <Button
+                variant="outline"
+                onClick={() => openTfa({ kind: "regenerate" })}
+              >
                 <KeyRound /> New recovery codes
               </Button>
-              <Button variant="outline" onClick={() => openTfa({ kind: "disable" })}>
+              <Button
+                variant="outline"
+                onClick={() => openTfa({ kind: "disable" })}
+              >
                 <ShieldOff /> Turn off 2FA
               </Button>
             </div>
           </div>
         )}
       </SectionCard>
-
 
       <NotificationPrefsCard />
     </div>
@@ -358,22 +397,32 @@ function ProfileDetails() {
   const confirm = useConfirm()
   const config = usePublicConfig()
   const phoneRule = config?.auth?.phone_requirement ?? "optional"
-  const usernameEditable =
-    (config?.auth?.allow_username_change ?? false) && Boolean(user?.canChangeUsername)
+  const changesOn = config?.auth?.allow_username_change ?? false
+  const usernameEditable = changesOn && Boolean(user?.canChangeUsername)
+  // The same switch locks the full name.
+  const nameEditable = changesOn
 
   const [name, setName] = React.useState(user?.fullName ?? "")
   const [username, setUsername] = React.useState(user?.username ?? "")
   const [phone, setPhone] = React.useState(user?.phone ?? "")
-  const [errors, setErrors] = React.useState<Partial<Record<string, string>>>({})
+  const [errors, setErrors] = React.useState<Partial<Record<string, string>>>(
+    {}
+  )
   const [busy, setBusy] = React.useState(false)
 
   if (!user) return null
 
-  const changes: { full_name?: string; phone?: string | null; username?: string } = {}
-  if (name.trim() !== (user.fullName ?? "")) changes.full_name = name.trim()
-  if (phoneRule !== "hidden" && phone.trim() !== (user.phone ?? ""))
+  const changes: {
+    full_name?: string
+    phone?: string | null
+    username?: string
+  } = {}
+  if (nameEditable && name.trim() !== (user.fullName ?? ""))
+    changes.full_name = name.trim()
+  if (phoneRule !== "hidden" && !user.phone && phone.trim() !== "")
     changes.phone = phone.trim() || null
-  if (usernameEditable && username.trim() !== user.username) changes.username = username.trim()
+  if (usernameEditable && username.trim() !== user.username)
+    changes.username = username.trim()
   const dirty = Object.keys(changes).length > 0
 
   const save = async (e: React.FormEvent) => {
@@ -383,14 +432,16 @@ function ProfileDetails() {
       found.name = "At least 2 characters."
     if (changes.phone && !/^\+?[0-9]{7,15}$/.test(changes.phone))
       found.phone = "7-15 digits, optional leading +."
-    if (phoneRule === "required" && changes.phone === null) found.phone = "A phone number is required."
+    if (phoneRule === "required" && !user.phone && changes.phone === undefined)
+      found.phone = "A phone number is required."
     setErrors(found)
     if (Object.keys(found).length || !dirty) return
 
     if (changes.username !== undefined) {
       const ok = await confirm({
         title: `Change your username to "${changes.username}"?`,
-        description: "You can only change it once. You'll sign in with the new username from now on.",
+        description:
+          "You can only change it once. You'll sign in with the new username from now on.",
         confirmLabel: "Change username",
       })
       if (!ok) return
@@ -403,7 +454,11 @@ function ProfileDetails() {
       toast.success("Profile saved")
     } catch (err) {
       setErrors(
-        fieldErrors(err, { full_name: "name", phone: "phone", username: "username" }) ?? {
+        fieldErrors(err, {
+          full_name: "name",
+          phone: "phone",
+          username: "username",
+        }) ?? {
           form: errorMessage(err),
         }
       )
@@ -426,10 +481,19 @@ function ProfileDetails() {
     >
       <form onSubmit={save} noValidate className="space-y-4">
         {errors.form && <Notice tone="danger">{errors.form}</Notice>}
-        <Field label="Full name" error={errors.name}>
+        <Field
+          label="Full name"
+          error={errors.name}
+          hint={
+            nameEditable
+              ? undefined
+              : "Name changes are switched off in Settings → Authentication."
+          }
+        >
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
+            disabled={!nameEditable}
             autoComplete="name"
             aria-invalid={Boolean(errors.name)}
           />
@@ -463,10 +527,16 @@ function ProfileDetails() {
           <Field
             label={phoneRule === "required" ? "Phone" : "Phone (optional)"}
             error={errors.phone}
+            hint={
+              user.phone
+                ? "Phone numbers can't be changed."
+                : "Once saved, it can't be changed."
+            }
           >
             <Input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
+              disabled={Boolean(user.phone)}
               inputMode="tel"
               autoComplete="tel"
               aria-invalid={Boolean(errors.phone)}
@@ -476,8 +546,14 @@ function ProfileDetails() {
         <DetailList
           className="rounded-xl border px-4 py-3"
           items={[
-            ["Last sign-in", user.lastLoginAt ? fullDateTime(user.lastLoginAt) : "—"],
-            ["Staff since", user.createdAt ? fullDateTime(user.createdAt) : "—"],
+            [
+              "Last sign-in",
+              user.lastLoginAt ? fullDateTime(user.lastLoginAt) : "—",
+            ],
+            [
+              "Staff since",
+              user.createdAt ? fullDateTime(user.createdAt) : "—",
+            ],
           ]}
         />
         <Button type="submit" disabled={busy || !dirty}>
@@ -544,9 +620,15 @@ function NotificationPrefsCard() {
     )
   }
 
-  const changes: Record<string, Partial<Record<NotificationChannel, boolean>>> = {}
+  const changes: Record<
+    string,
+    Partial<Record<NotificationChannel, boolean>>
+  > = {}
   for (const [event, channels] of Object.entries(draft)) {
-    for (const [channel, on] of Object.entries(channels) as [NotificationChannel, boolean][]) {
+    for (const [channel, on] of Object.entries(channels) as [
+      NotificationChannel,
+      boolean,
+    ][]) {
       if (prefs.preferences[event]?.[channel] !== on) {
         changes[event] = { ...changes[event], [channel]: on }
       }
@@ -582,7 +664,8 @@ function NotificationPrefsCard() {
   const unlink = async () => {
     const ok = await confirm({
       title: "Unlink Telegram?",
-      description: "Alerts will stop arriving in your Telegram chat. The team's admin chat isn't affected.",
+      description:
+        "Alerts will stop arriving in your Telegram chat. The team's admin chat isn't affected.",
       confirmLabel: "Unlink",
       tone: "danger",
     })
@@ -616,7 +699,10 @@ function NotificationPrefsCard() {
                 label={`${label} by ${c.label}`}
                 checked={draft[event]?.[c.key] ?? false}
                 onCheckedChange={(v) =>
-                  setDraft((d) => ({ ...d, [event]: { ...d[event], [c.key]: v } }))
+                  setDraft((d) => ({
+                    ...d,
+                    [event]: { ...d[event], [c.key]: v },
+                  }))
                 }
               />
             </div>
@@ -627,9 +713,17 @@ function NotificationPrefsCard() {
 
   const groupHeader = (title: string, note: string) => (
     <tr>
-      <th colSpan={1 + CHANNELS.length} scope="colgroup" className="pt-4 pb-1 text-left">
-        <span className="block font-heading text-[13px] font-semibold">{title}</span>
-        <span className="block text-xs font-normal text-muted-foreground">{note}</span>
+      <th
+        colSpan={1 + CHANNELS.length}
+        scope="colgroup"
+        className="pt-4 pb-1 text-left"
+      >
+        <span className="block font-heading text-[13px] font-semibold">
+          {title}
+        </span>
+        <span className="block text-xs font-normal text-muted-foreground">
+          {note}
+        </span>
       </th>
     </tr>
   )
@@ -662,7 +756,12 @@ function NotificationPrefsCard() {
                     <Unlink /> Unlink
                   </Button>
                 ) : (
-                  <Button variant="outline" size="sm" onClick={startLink} disabled={linking}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={startLink}
+                    disabled={linking}
+                  >
                     {linking ? <Loader2 className="animate-spin" /> : <Send />}
                     {code ? "New code" : "Link Telegram"}
                   </Button>
@@ -687,15 +786,23 @@ function NotificationPrefsCard() {
                   >
                     <ExternalLink /> Open Telegram
                   </a>
-                  <Button variant="outline" size="sm" onClick={() => loadTelegram()}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => loadTelegram()}
+                  >
                     <RefreshCw /> I've sent it
                   </Button>
                 </div>
               </div>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              Separately, every staff alert also goes to the team's admin chat, set in{" "}
-              <Link to="/settings/telegram" className="text-primary hover:underline">
+              Separately, every staff alert also goes to the team's admin chat,
+              set in{" "}
+              <Link
+                to="/settings/telegram"
+                className="text-primary hover:underline"
+              >
                 Settings → Telegram
               </Link>{" "}
               (admins only).
@@ -710,7 +817,11 @@ function NotificationPrefsCard() {
                     Event
                   </th>
                   {CHANNELS.map((c) => (
-                    <th key={c.key} scope="col" className="w-24 py-2 text-center font-medium">
+                    <th
+                      key={c.key}
+                      scope="col"
+                      className="w-24 py-2 text-center font-medium"
+                    >
                       {c.label}
                     </th>
                   ))}
@@ -718,9 +829,15 @@ function NotificationPrefsCard() {
               </thead>
               <tbody className="divide-y">
                 {staffEvents.length > 0 &&
-                  groupHeader("Staff alerts", "Things that need the team's attention.")}
+                  groupHeader(
+                    "Staff alerts",
+                    "Things that need the team's attention."
+                  )}
                 {rows(staffEvents)}
-                {groupHeader("Your account", "Activity on your own account, as a customer would get it.")}
+                {groupHeader(
+                  "Your account",
+                  "Activity on your own account, as a customer would get it."
+                )}
                 {rows(accountEvents)}
               </tbody>
             </table>
@@ -732,10 +849,14 @@ function NotificationPrefsCard() {
           )}
           <div className="flex flex-wrap gap-2">
             <Button onClick={save} disabled={!dirty || saving}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />} Save preferences
+              {saving ? <Loader2 className="animate-spin" /> : <Save />} Save
+              preferences
             </Button>
             {dirty && (
-              <Button variant="ghost" onClick={() => setDraft(prefs.preferences)}>
+              <Button
+                variant="ghost"
+                onClick={() => setDraft(prefs.preferences)}
+              >
                 Discard changes
               </Button>
             )}

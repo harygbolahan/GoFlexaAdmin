@@ -47,6 +47,15 @@ export interface Dashboard {
     revenue?: Comparison<ApiMoney>
     profit?: Comparison<ApiMoney>
   }
+  /** All-time headline numbers (the cards at the top). */
+  overview: {
+    total_users: number
+    total_orders: number
+    /** Customer sign-ups since midnight UTC. */
+    new_users_today: number
+    /** All revenue ever, after refunds. Admins only. */
+    total_revenue?: ApiMoney
+  }
   series: SeriesPoint[]
   by_vertical?: VerticalShare[]
   attention: {
