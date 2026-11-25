@@ -173,7 +173,8 @@ export interface CurrencyUse {
   panel_id: number | null
 }
 
-export type FxSource = "manual" | "bachs"
+/** "manual" = set by hand; "bachs" = Bachs USD/NGN quotes; "market" = public mid-market feed. */
+export type FxSource = "manual" | "bachs" | "market"
 
 /** Currencies Bachs can quote against USD (mirrors App\Domain\Fx\BachsRates). */
 export const BACHS_FX_CURRENCIES = ["NGN"]
@@ -185,7 +186,7 @@ export interface FxRate {
   /** 4 dp, worked out from usd_per_unit. */
   units_per_usd: string
   spread_pct: string
-  /** "manual" = set by hand; "bachs" = refreshed from Bachs every hour. */
+  /** Automatic sources are re-read every hour. */
   source: FxSource
   /** Automatic sources this currency can follow. */
   auto_sources: FxSource[]
@@ -213,7 +214,7 @@ export async function listFxRates(
   return { rates: data, missing: meta.missing ?? [] }
 }
 
-/** With source "bachs" the server reads the rate from Bachs; usd_per_unit is not needed. */
+/** With an automatic source the server reads the rate itself; usd_per_unit is not needed. */
 export const saveFxRate = (input: {
   currency: string
   usd_per_unit?: string

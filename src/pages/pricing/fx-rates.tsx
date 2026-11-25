@@ -191,7 +191,7 @@ export function FxRatesPage() {
         ) : (
           <div className="space-y-0.5">
             <Badge tone={r.sync_error ? "danger" : "brand"}>
-              Bachs · hourly
+              {r.source === "bachs" ? "Bachs · hourly" : "Market · daily"}
             </Badge>
             <p
               className="text-xs whitespace-nowrap text-muted-foreground"
@@ -234,7 +234,7 @@ export function FxRatesPage() {
     <>
       <PageHeader
         title="Pricing"
-        description="Exchange rates are set by hand, or follow Bachs automatically (NGN, every hour). The spread is always yours."
+        description="Exchange rates are set by hand, or follow Bachs (NGN) or a daily market feed automatically. The spread is always yours."
         actions={
           <>
             {rates?.some((r) => r.source !== "manual") && (
@@ -327,7 +327,7 @@ export function FxRatesPage() {
           <Notice
             key={`sync-${r.currency}`}
             tone="danger"
-            title={`${r.currency} did not sync from Bachs`}
+            title={`${r.currency} did not sync from ${r.source === "bachs" ? "Bachs" : "the market feed"}`}
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>
@@ -513,7 +513,7 @@ function RateDialog({
       setSpread(rate ? String(Number(rate.spread_pct)) : "2")
       setSource(
         rate?.source ??
-          (BACHS_FX_CURRENCIES.includes(startCode) ? "bachs" : "manual")
+          (BACHS_FX_CURRENCIES.includes(startCode) ? "bachs" : "market")
       )
       setErrors({})
       setSaving(false)
@@ -522,7 +522,10 @@ function RateDialog({
 
   const code = currency.trim().toUpperCase()
   const canFollowBachs = BACHS_FX_CURRENCIES.includes(code)
-  const auto = source === "bachs" && canFollowBachs
+  /** Bachs only quotes NGN; any other code typed after choosing it follows the market. */
+  const effectiveSource: FxSource =
+    source === "bachs" && !canFollowBachs ? "market" : source
+  const auto = effectiveSource !== "manual"
   const stored = toUsdPerUnit(units)
   const readsBack = stored ? 1 / Number(stored) : null
   const spreadN = Number(spread)
@@ -576,7 +579,11 @@ function RateDialog({
         })
       const saved = await saveFxRate(
         auto
-          ? { currency: code, spread_pct: spread.trim(), source: "bachs" }
+          ? {
+              currency: code,
+              spread_pct: spread.trim(),
+              source: effectiveSource,
+            }
           : {
               currency: code,
               usd_per_unit: stored!,
@@ -614,7 +621,7 @@ function RateDialog({
       title={editing ? `Edit ${rate.currency} rate` : "Add currency"}
       description={
         auto
-          ? "Read from Bachs when you save, then every hour. Every change is written to the audit log."
+          ? `Read from ${effectiveSource === "bachs" ? "Bachs" : "the market feed"} when you save, then every hour. Every change is written to the audit log.`
           : "Set by hand. Every change is written to the audit log."
       }
       size="sm"
@@ -654,37 +661,47 @@ function RateDialog({
             autoFocus={!editing && !presetCurrency}
           />
         </Field>
-        {canFollowBachs && (
-          <Field label="Rate source">
-            <div>
-              <Segmented
-                label="Rate source"
-                value={source}
-                onChange={(v) => {
-                  setSource(v)
-                  setErrors((x) => ({ ...x, rate: undefined }))
-                }}
-                options={[
-                  { value: "bachs", label: "Follow Bachs" },
-                  { value: "manual", label: "Set by hand" },
-                ]}
-              />
-            </div>
-          </Field>
-        )}
+        <Field label="Rate source">
+          <div>
+            <Segmented
+              label="Rate source"
+              value={effectiveSource}
+              onChange={(v) => {
+                setSource(v)
+                setErrors((x) => ({ ...x, rate: undefined }))
+              }}
+              options={[
+                ...(canFollowBachs
+                  ? [{ value: "bachs" as const, label: "Follow Bachs" }]
+                  : []),
+                { value: "market", label: "Market feed" },
+                { value: "manual", label: "Set by hand" },
+              ]}
+            />
+          </div>
+        </Field>
         {auto ? (
           <>
             <div className="space-y-1 rounded-lg border p-3 text-sm">
-              <p>
-                The rate is the midpoint of the Bachs buy and sell quotes for{" "}
-                {code}, refreshed every hour.
-              </p>
+              {effectiveSource === "bachs" ? (
+                <p>
+                  The rate is the midpoint of the Bachs buy and sell quotes for{" "}
+                  {code}, refreshed every hour.
+                </p>
+              ) : (
+                <p>
+                  The mid-market rate for {code || "this currency"} from a
+                  public feed (open.er-api.com, updated once a day), checked
+                  every hour. It has no margin built in, so set a spread that
+                  covers your payment provider&apos;s conversion.
+                </p>
+              )}
               {errors.rate && (
                 <p className="text-xs font-medium text-destructive">
                   {errors.rate}
                 </p>
               )}
-              {editing && rate.source === "bachs" && rate.synced_at && (
+              {editing && rate.source === effectiveSource && rate.synced_at && (
                 <p className="text-xs text-muted-foreground">
                   Now 1 USD = {unitsText(Number(rate.units_per_usd))} {code},
                   synced {timeAgo(rate.synced_at)}.
