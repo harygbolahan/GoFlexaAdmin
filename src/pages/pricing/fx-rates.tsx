@@ -2,20 +2,24 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import { Loader2, Pencil, Plus, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge, Field, Input } from "@/components/ui/kit"
+import { Badge, Field, Input, Segmented } from "@/components/ui/kit"
 import { DataTable, type Column } from "@/components/ui/data-table"
 import { Modal, useConfirm } from "@/components/ui/modal"
 import { Notice, PageHeader, SubNav } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import { errorMessage, fieldErrors } from "@/lib/api/client"
+import { getSettingsGroup, updateSettingsGroup } from "@/lib/api/settings"
 import {
+  BACHS_FX_CURRENCIES,
   FIVESIM_SLUG,
   listFxRates,
   saveFxRate,
+  syncFxRates,
   syncSmmPanel,
   toUsdPerUnit,
   type CurrencyUse,
   type FxRate,
+  type FxSource,
   type MissingRate,
 } from "@/lib/api/pricing"
 import { syncNumberCatalog } from "@/lib/api/providers"
@@ -76,6 +80,29 @@ export function FxRatesPage() {
   const [syncing, setSyncing] = React.useState<Record<string, "busy" | "done">>(
     {}
   )
+  const [syncingRates, setSyncingRates] = React.useState(false)
+
+  const syncRates = async () => {
+    setSyncingRates(true)
+    try {
+      const r = await syncFxRates()
+      setRates(r.rates)
+      setMissing(r.missing)
+      const failed = r.rates.filter(
+        (x) => x.source !== "manual" && x.sync_error
+      )
+      if (failed.length)
+        toast.error(
+          "Some rates did not sync",
+          failed.map((x) => x.currency).join(", ")
+        )
+      else toast.success("Rates synced", "Automatic rates are up to date.")
+    } catch (err) {
+      toast.error("Could not sync the rates", errorMessage(err))
+    } finally {
+      setSyncingRates(false)
+    }
+  }
 
   React.useEffect(() => {
     const ctrl = new AbortController()
@@ -155,6 +182,31 @@ export function FxRatesPage() {
       ),
     },
     {
+      id: "source",
+      header: "Source",
+      sortValue: (r) => r.source,
+      cell: (r) =>
+        r.source === "manual" ? (
+          <span className="text-muted-foreground">Manual</span>
+        ) : (
+          <div className="space-y-0.5">
+            <Badge tone={r.sync_error ? "danger" : "brand"}>
+              Bachs · hourly
+            </Badge>
+            <p
+              className="text-xs whitespace-nowrap text-muted-foreground"
+              title={r.synced_at ? fullDateTime(r.synced_at) : undefined}
+            >
+              {r.sync_error
+                ? "Last sync failed"
+                : r.synced_at
+                  ? `Synced ${timeAgo(r.synced_at)}`
+                  : "Not synced yet"}
+            </p>
+          </div>
+        ),
+    },
+    {
       id: "used",
       header: "Used by",
       cell: (r) => <UseBadges uses={r.used_by} />,
@@ -182,11 +234,27 @@ export function FxRatesPage() {
     <>
       <PageHeader
         title="Pricing"
-        description="Exchange rates are set by hand and never synced, so you control what every conversion costs."
+        description="Exchange rates are set by hand, or follow Bachs automatically (NGN, every hour). The spread is always yours."
         actions={
-          <Button onClick={() => setDialog({ rate: null })}>
-            <Plus /> Add currency
-          </Button>
+          <>
+            {rates?.some((r) => r.source !== "manual") && (
+              <Button
+                variant="outline"
+                disabled={syncingRates}
+                onClick={syncRates}
+              >
+                {syncingRates ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <RefreshCw />
+                )}
+                Sync now
+              </Button>
+            )}
+            <Button onClick={() => setDialog({ rate: null })}>
+              <Plus /> Add currency
+            </Button>
+          </>
         }
       />
       <SubNav items={PRICING_SUBNAV} />
@@ -252,6 +320,26 @@ export function FxRatesPage() {
           </Notice>
         )
       })}
+
+      {rates
+        .filter((r) => r.source !== "manual" && r.sync_error)
+        .map((r) => (
+          <Notice
+            key={`sync-${r.currency}`}
+            tone="danger"
+            title={`${r.currency} did not sync from Bachs`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>
+                {r.sync_error} It still uses 1 USD ={" "}
+                {unitsText(Number(r.units_per_usd))} {r.currency}.
+              </span>
+              <Button size="sm" onClick={() => setDialog({ rate: r })}>
+                <Pencil /> Check {r.currency}
+              </Button>
+            </div>
+          </Notice>
+        ))}
 
       {syncPrompt && atSync.length > 0 && (
         <Notice
@@ -324,7 +412,7 @@ export function FxRatesPage() {
         columns={columns}
         getKey={(r) => r.currency}
         initialSort={{ id: "currency", dir: "asc" }}
-        minWidth={900}
+        minWidth={1020}
         caption="FX rates"
         empty={{
           title: "No rates yet",
@@ -366,7 +454,11 @@ export function FxRatesPage() {
 
 /* --------------------------------- Dialog ---------------------------------- */
 
-type RateErrors = Partial<Record<"currency" | "rate" | "spread", string>>
+type RateErrors = Partial<
+  Record<"currency" | "rate" | "spread" | "limit", string>
+>
+
+const MOVE_LIMIT = "pricing.fx_auto_max_change_pct"
 
 function RateDialog({
   open,
@@ -388,6 +480,26 @@ function RateDialog({
   const [currency, setCurrency] = React.useState("")
   const [units, setUnits] = React.useState("")
   const [spread, setSpread] = React.useState("")
+  const [source, setSource] = React.useState<FxSource>("manual")
+  /** pricing.fx_auto_max_change_pct as loaded, and as typed. */
+  const [limit, setLimit] = React.useState<{
+    saved: string
+    draft: string
+  } | null>(null)
+
+  React.useEffect(() => {
+    if (!open) return
+    const ctrl = new AbortController()
+    getSettingsGroup("pricing", ctrl.signal)
+      .then((settings) => {
+        const value = String(
+          settings.find((x) => x.key === MOVE_LIMIT)?.value ?? "10"
+        )
+        setLimit({ saved: value, draft: String(Number(value)) })
+      })
+      .catch(() => !ctrl.signal.aborted && setLimit(null))
+    return () => ctrl.abort()
+  }, [open])
   const [errors, setErrors] = React.useState<RateErrors>({})
   const [saving, setSaving] = React.useState(false)
 
@@ -395,15 +507,22 @@ function RateDialog({
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) {
-      setCurrency(rate?.currency ?? presetCurrency ?? "")
+      const startCode = rate?.currency ?? presetCurrency ?? ""
+      setCurrency(startCode)
       setUnits(rate ? String(Number(rate.units_per_usd)) : "")
       setSpread(rate ? String(Number(rate.spread_pct)) : "2")
+      setSource(
+        rate?.source ??
+          (BACHS_FX_CURRENCIES.includes(startCode) ? "bachs" : "manual")
+      )
       setErrors({})
       setSaving(false)
     }
   }
 
   const code = currency.trim().toUpperCase()
+  const canFollowBachs = BACHS_FX_CURRENCIES.includes(code)
+  const auto = source === "bachs" && canFollowBachs
   const stored = toUsdPerUnit(units)
   const readsBack = stored ? 1 / Number(stored) : null
   const spreadN = Number(spread)
@@ -420,14 +539,22 @@ function RateDialog({
       else if (existing.includes(code))
         found.currency = `${code} already has a rate. Edit it in the list.`
     }
-    if (!stored)
+    if (!auto && !stored)
       found.rate =
         "Enter how many units one US dollar buys, more than 0 and under 100,000,000."
     if (!spreadOk) found.spread = "Enter 0 to 100, up to 3 decimals."
+    const limitText = limit?.draft.trim() ?? ""
+    const limitChanged =
+      auto && limit !== null && Number(limitText) !== Number(limit.saved)
+    if (
+      limitChanged &&
+      !(/^\d{1,3}(\.\d{1,2})?$/.test(limitText) && Number(limitText) <= 100)
+    )
+      found.limit = "Enter 0 to 100 (0 = no limit)."
     setErrors(found)
     if (Object.keys(found).length) return
 
-    if (editing && rate) {
+    if (editing && rate && !auto) {
       const before = Number(rate.units_per_usd)
       const move = Math.abs(readsBack! - before) / before
       if (move > BIG_MOVE) {
@@ -443,11 +570,20 @@ function RateDialog({
 
     setSaving(true)
     try {
-      const saved = await saveFxRate({
-        currency: code,
-        usd_per_unit: stored!,
-        spread_pct: spread.trim(),
-      })
+      if (limitChanged)
+        await updateSettingsGroup("pricing", {
+          fx_auto_max_change_pct: limitText,
+        })
+      const saved = await saveFxRate(
+        auto
+          ? { currency: code, spread_pct: spread.trim(), source: "bachs" }
+          : {
+              currency: code,
+              usd_per_unit: stored!,
+              spread_pct: spread.trim(),
+              source: "manual",
+            }
+      )
       onSaved(saved, !editing)
       onOpenChange(false)
     } catch (err) {
@@ -464,7 +600,7 @@ function RateDialog({
 
   const label = code || "units"
   const example =
-    stored && spreadOk
+    !auto && stored && spreadOk
       ? {
           cost: 1000 * Number(stored) * (1 + spreadN / 100),
           credit: (1000 * Number(stored)) / (1 + spreadN / 100),
@@ -476,7 +612,11 @@ function RateDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? `Edit ${rate.currency} rate` : "Add currency"}
-      description="Set by hand. Every change is written to the audit log."
+      description={
+        auto
+          ? "Read from Bachs when you save, then every hour. Every change is written to the audit log."
+          : "Set by hand. Every change is written to the audit log."
+      }
       size="sm"
       locked={saving}
       footer={
@@ -514,20 +654,78 @@ function RateDialog({
             autoFocus={!editing && !presetCurrency}
           />
         </Field>
-        <Field label={`${label} per 1 USD`} error={errors.rate}>
-          <Input
-            inputMode="decimal"
-            value={units}
-            onChange={(e) => {
-              setUnits(e.target.value)
-              setErrors((x) => ({ ...x, rate: undefined }))
-            }}
-            placeholder="e.g. 1500"
-            aria-invalid={Boolean(errors.rate)}
-            autoFocus={editing || Boolean(presetCurrency)}
-          />
-        </Field>
-        {stored && readsBack !== null && (
+        {canFollowBachs && (
+          <Field label="Rate source">
+            <div>
+              <Segmented
+                label="Rate source"
+                value={source}
+                onChange={(v) => {
+                  setSource(v)
+                  setErrors((x) => ({ ...x, rate: undefined }))
+                }}
+                options={[
+                  { value: "bachs", label: "Follow Bachs" },
+                  { value: "manual", label: "Set by hand" },
+                ]}
+              />
+            </div>
+          </Field>
+        )}
+        {auto ? (
+          <>
+            <div className="space-y-1 rounded-lg border p-3 text-sm">
+              <p>
+                The rate is the midpoint of the Bachs buy and sell quotes for{" "}
+                {code}, refreshed every hour.
+              </p>
+              {errors.rate && (
+                <p className="text-xs font-medium text-destructive">
+                  {errors.rate}
+                </p>
+              )}
+              {editing && rate.source === "bachs" && rate.synced_at && (
+                <p className="text-xs text-muted-foreground">
+                  Now 1 USD = {unitsText(Number(rate.units_per_usd))} {code},
+                  synced {timeAgo(rate.synced_at)}.
+                </p>
+              )}
+            </div>
+            <Field
+              label="Hold a sync that moves more than (%)"
+              error={errors.limit}
+              hint="Bigger moves are not applied until you check them. 0 = no limit. Applies to every automatic rate."
+            >
+              <Input
+                inputMode="decimal"
+                value={limit?.draft ?? ""}
+                disabled={limit === null}
+                placeholder={limit === null ? "Loading…" : undefined}
+                onChange={(e) => {
+                  const draft = e.target.value
+                  setLimit((l) => (l ? { ...l, draft } : l))
+                  setErrors((x) => ({ ...x, limit: undefined }))
+                }}
+                aria-invalid={Boolean(errors.limit)}
+              />
+            </Field>
+          </>
+        ) : (
+          <Field label={`${label} per 1 USD`} error={errors.rate}>
+            <Input
+              inputMode="decimal"
+              value={units}
+              onChange={(e) => {
+                setUnits(e.target.value)
+                setErrors((x) => ({ ...x, rate: undefined }))
+              }}
+              placeholder="e.g. 1500"
+              aria-invalid={Boolean(errors.rate)}
+              autoFocus={editing || Boolean(presetCurrency)}
+            />
+          </Field>
+        )}
+        {!auto && stored && readsBack !== null && (
           <p className="-mt-2 text-xs text-muted-foreground">
             Stored as 1 {label} = ${stored}
             {Math.abs(readsBack - unitsN) > 1e-6 ? (

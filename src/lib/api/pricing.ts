@@ -173,6 +173,11 @@ export interface CurrencyUse {
   panel_id: number | null
 }
 
+export type FxSource = "manual" | "bachs"
+
+/** Currencies Bachs can quote against USD (mirrors App\Domain\Fx\BachsRates). */
+export const BACHS_FX_CURRENCIES = ["NGN"]
+
 export interface FxRate {
   currency: string
   /** 8 dp. What is stored. */
@@ -180,6 +185,13 @@ export interface FxRate {
   /** 4 dp, worked out from usd_per_unit. */
   units_per_usd: string
   spread_pct: string
+  /** "manual" = set by hand; "bachs" = refreshed from Bachs every hour. */
+  source: FxSource
+  /** Automatic sources this currency can follow. */
+  auto_sources: FxSource[]
+  synced_at: string | null
+  /** Why the last automatic sync failed or was not applied. */
+  sync_error: string | null
   updated_by: number | null
   updated_by_name: string | null
   updated_at: string | null
@@ -201,11 +213,25 @@ export async function listFxRates(
   return { rates: data, missing: meta.missing ?? [] }
 }
 
+/** With source "bachs" the server reads the rate from Bachs; usd_per_unit is not needed. */
 export const saveFxRate = (input: {
   currency: string
-  usd_per_unit: string
+  usd_per_unit?: string
   spread_pct: string
+  source: FxSource
 }) => api<FxRate>("/admin/fx-rates", { method: "PUT", body: input })
+
+/** Re-reads every automatic rate now (the server also does it hourly). */
+export async function syncFxRates(): Promise<{
+  rates: FxRate[]
+  missing: MissingRate[]
+}> {
+  const { data, meta } = await apiWithMeta<
+    FxRate[],
+    { missing: MissingRate[] }
+  >("/admin/fx-rates/sync", { method: "POST" })
+  return { rates: data, missing: meta.missing ?? [] }
+}
 
 /**
  * "Units per 1 USD" as typed → usd_per_unit as stored (8 dp, half-up), or
