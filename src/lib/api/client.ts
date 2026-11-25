@@ -7,8 +7,11 @@
  * `api()` returns `data` on success and throws an `ApiError` otherwise.
  */
 
+/** The live API. VITE_API_URL overrides it (e.g. http://localhost:8000/api/v1 for a local backend). */
+const DEFAULT_API_URL = "https://server.goflexa.co/api/v1"
+
 const BASE_URL = (
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000/api/v1"
+  import.meta.env.VITE_API_URL || DEFAULT_API_URL
 ).replace(/\/+$/, "")
 
 /** Separate from the user app's key, so a customer sign-in in the same browser never leaks in. */

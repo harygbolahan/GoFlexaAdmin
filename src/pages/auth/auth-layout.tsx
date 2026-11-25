@@ -29,7 +29,10 @@ export function AuthLayout() {
 
       <main className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-sm">
-          <BrandLogo className="mb-8 h-8 lg:hidden" />
+          {/* Hidden on the wrapper: the logo's own dark:block would beat lg:hidden. */}
+          <div className="mb-8 lg:hidden">
+            <BrandLogo className="h-8" />
+          </div>
           <Outlet />
         </div>
       </main>

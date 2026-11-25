@@ -5,6 +5,13 @@ const DARK = "/brand/goflexa-logo-dark.png" // white wordmark, for dark backgrou
 const ICON = "/brand/goflexa-icon.png"
 
 /**
+ * Keeps the wordmark's proportions: without self-start a flex column stretches
+ * the image to its full width while the height stays fixed.
+ */
+const WORDMARK =
+  "w-auto max-w-full shrink-0 self-start object-contain object-left"
+
+/**
  * GoFlexa logo. `auto` follows the theme; use `dark` / `light` when the
  * surrounding background is fixed (e.g. the always-charcoal sidebar).
  */
@@ -20,7 +27,7 @@ export function BrandLogo({
       <img
         src={variant === "dark" ? DARK : LIGHT}
         alt="GoFlexa"
-        className={cn("w-auto", className)}
+        className={cn(WORDMARK, className)}
       />
     )
   }
@@ -29,12 +36,12 @@ export function BrandLogo({
       <img
         src={LIGHT}
         alt="GoFlexa"
-        className={cn("w-auto dark:hidden", className)}
+        className={cn(WORDMARK, "dark:hidden", className)}
       />
       <img
         src={DARK}
         alt="GoFlexa"
-        className={cn("hidden w-auto dark:block", className)}
+        className={cn(WORDMARK, "hidden dark:block", className)}
       />
     </>
   )

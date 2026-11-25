@@ -9,7 +9,7 @@ npm run build      # typecheck + production build
 npm run lint
 ```
 
-**Sign-in, the dashboard and users are live; the other pages are still mock.** Authentication (sign-in, 2FA, password reset, session, the Profile page's Password and Two-factor sections), the Dashboard (`GET /admin/dashboard`, plus `/admin/dashboard/supplier-balances` and `/admin/audit-logs` for admins) and Users (`/admin/users/*`, `/admin/wallets/{user}`, and the orders and deposits lists filtered by user) talk to `GoFlexaBackend` at `VITE_API_URL` (default `http://localhost:8000/api/v1`). Every other page shows sample data from `src/data/`, and its actions are fake requests that show a toast. The data shapes mirror the backend's admin resources, so wiring a page means swapping its `src/data` import for an API call (`src/lib/api/`).
+**Sign-in, the dashboard and users are live; the other pages are still mock.** Authentication (sign-in, 2FA, password reset, session, the Profile page's Password and Two-factor sections), the Dashboard (`GET /admin/dashboard`, plus `/admin/dashboard/supplier-balances` and `/admin/audit-logs` for admins) and Users (`/admin/users/*`, `/admin/wallets/{user}`, and the orders and deposits lists filtered by user) talk to `GoFlexaBackend` at `VITE_API_URL` (default: the live API, `https://server.goflexa.co/api/v1`). Every other page shows sample data from `src/data/`, and its actions are fake requests that show a toast. The data shapes mirror the backend's admin resources, so wiring a page means swapping its `src/data` import for an API call (`src/lib/api/`).
 
 ## Pages
 
