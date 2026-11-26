@@ -162,6 +162,9 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "brand.support_email", label: "Support email" },
           { key: "brand.support_telegram", label: "Support Telegram" },
           { key: "brand.support_whatsapp", label: "Support WhatsApp" },
+          { key: "brand.instagram_url", label: "Instagram link", hint: "Shown in the website footer. Leave empty to hide." },
+          { key: "brand.x_url", label: "X (Twitter) link", hint: "Shown in the website footer. Leave empty to hide." },
+          { key: "brand.tiktok_url", label: "TikTok link", hint: "Shown in the website footer. Leave empty to hide." },
         ],
       },
       {

@@ -76,6 +76,7 @@ function WalletStatCards() {
     {
       label: "Held for customers",
       value: fmt(stats.total_balance),
+      usd: Number(stats.total_balance.amount),
       note: "what you owe if everyone cashed out",
       icon: Wallet,
     },
@@ -88,12 +89,14 @@ function WalletStatCards() {
     {
       label: "In, 30 days",
       value: money(moneyIn, stats.total_balance.currency),
+      usd: moneyIn,
       note: `deposits ${money(flow("deposit"), "USD")} · bonuses and referrals`,
       icon: ArrowDownLeft,
     },
     {
       label: "Spent, 30 days",
       value: money(spent, stats.total_balance.currency),
+      usd: spent,
       note: `purchases and upgrades, net of ${money(flow("refund"), "USD")} refunds`,
       icon: ArrowUpRight,
     },

@@ -40,12 +40,27 @@ export interface ProfitPoint {
   funding: string
 }
 
+/**
+ * What the FX spread kept on the deposits credited in the range. "display" is
+ * in the admin display currency (null with no rate for it); deposits paid in
+ * that currency count at the amount recorded, the rest at today's rate.
+ * "estimated_deposits" were credited before the spread was recorded, so they
+ * use today's spread.
+ */
+export interface SpreadProfit {
+  usd: ApiMoney
+  display: ApiMoney | null
+  deposits: number
+  estimated_deposits: number
+}
+
 export interface ProfitReport {
   from: string
   to: string
   days: number
   currency: string
   totals: ProfitTotals
+  spread_profit: SpreadProfit
   previous: { from: string; to: string; totals: ProfitTotals }
   by_service: ProfitRow[]
   by_supplier: ProfitRow[]

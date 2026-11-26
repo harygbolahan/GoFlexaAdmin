@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ApproxLocal } from "@/components/approx-local"
 import { Card } from "@/components/ui/kit"
 import { cn } from "@/lib/utils"
 
@@ -6,6 +7,8 @@ export interface StatCardItem {
   label: string
   value: string
   note: string
+  /** The value as a USD number, to show its approximate naira beside it. */
+  usd?: number
   icon: React.ElementType
   tone?: "default" | "warning"
 }
@@ -44,6 +47,12 @@ export function StatCards({
               <p className="mt-3 truncate font-heading text-2xl font-semibold tabular-nums">
                 {c.value}
               </p>
+              {c.usd !== undefined && (
+                <ApproxLocal
+                  usd={c.usd}
+                  className="block truncate text-xs text-muted-foreground"
+                />
+              )}
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {c.note}
               </p>

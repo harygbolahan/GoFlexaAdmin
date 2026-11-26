@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react"
 import { useAuth } from "@/auth/auth"
+import { ApproxLocal } from "@/components/approx-local"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button } from "@/components/ui/button"
 import { Badge, Input, Select } from "@/components/ui/kit"
@@ -33,7 +34,7 @@ import {
 } from "@/lib/api/ledger"
 import { LEDGER_TYPES } from "@/lib/api/users"
 import { downloadCsv, EXPORT_CAP, fetchAllPages } from "@/lib/csv"
-import { dateTime, num, usd } from "@/lib/format"
+import { dateTime, money, num, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
@@ -256,14 +257,30 @@ export function LedgerPage() {
       align: "right",
       serverSort: "amount_high",
       cell: (e) => (
-        <span
-          className={cn(
-            "font-medium whitespace-nowrap tabular-nums",
-            Number(e.amount.amount) >= 0 ? "text-success" : "text-foreground"
+        <div className="whitespace-nowrap tabular-nums">
+          <span
+            className={cn(
+              "font-medium",
+              Number(e.amount.amount) >= 0 ? "text-success" : "text-foreground"
+            )}
+          >
+            {signed(e.amount)}
+          </span>
+          {e.original_amount ? (
+            <span className="block text-[11px] text-muted-foreground">
+              {money(
+                Number(e.original_amount.amount),
+                e.original_amount.currency
+              )}{" "}
+              paid
+            </span>
+          ) : (
+            <ApproxLocal
+              usd={Math.abs(Number(e.amount.amount))}
+              className="block text-[11px] text-muted-foreground"
+            />
           )}
-        >
-          {signed(e.amount)}
-        </span>
+        </div>
       ),
     },
     {
@@ -313,18 +330,21 @@ export function LedgerPage() {
             {
               label: "Money in",
               value: usd(Number(totals.money_in.amount)),
+              usd: Number(totals.money_in.amount),
               note: "Credits in this view",
               icon: ArrowDownLeft,
             },
             {
               label: "Money out",
               value: usd(Math.abs(Number(totals.money_out.amount))),
+              usd: Math.abs(Number(totals.money_out.amount)),
               note: "Debits in this view",
               icon: ArrowUpRight,
             },
             {
               label: "Net",
               value: signed(totals.net),
+              usd: Math.abs(Number(totals.net.amount)),
               note: `${num(meta?.total ?? 0)} entries`,
               icon: Scale,
             },

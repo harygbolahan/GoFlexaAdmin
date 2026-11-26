@@ -78,6 +78,12 @@ export interface AdminDeposit {
   paid: ApiMoney | null
   credited: ApiMoney | null
   fee: ApiMoney | null
+  /**
+   * What the FX spread kept, in USD and in the currency the customer paid in,
+   * with the market rate it was converted at. Null for a deposit in USD or one
+   * credited before this was recorded.
+   */
+  spread?: { usd: ApiMoney; local: ApiMoney; market_rate: string } | null
   checkout_url: string | null
   address: string | null
   network: string | null

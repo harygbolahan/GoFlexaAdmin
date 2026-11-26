@@ -215,6 +215,8 @@ export interface LedgerEntry {
   balance_after: ApiMoney
   description: string | null
   vertical: string | null
+  /** What the customer actually paid, when it came in another currency (a deposit in NGN). */
+  original_amount?: ApiMoney | null
   created_at: string
   source_type: string | null
   source_id: string | number | null

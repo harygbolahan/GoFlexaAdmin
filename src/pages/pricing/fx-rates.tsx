@@ -2,12 +2,20 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import { Loader2, Pencil, Plus, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Badge, Field, Input, Segmented } from "@/components/ui/kit"
+import {
+  Badge,
+  Card,
+  Field,
+  Input,
+  Segmented,
+  Select,
+} from "@/components/ui/kit"
 import { DataTable, type Column } from "@/components/ui/data-table"
 import { Modal, useConfirm } from "@/components/ui/modal"
 import { Notice, PageHeader, SubNav } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import { errorMessage, fieldErrors } from "@/lib/api/client"
+import { resetDisplayCurrency } from "@/lib/api/display-currency"
 import { getSettingsGroup, updateSettingsGroup } from "@/lib/api/settings"
 import {
   BACHS_FX_CURRENCIES,
@@ -407,6 +415,8 @@ export function FxRatesPage() {
         .
       </Notice>
 
+      <DisplayCurrencyCard currencies={rates.map((r) => r.currency)} />
+
       <DataTable
         rows={rates}
         columns={columns}
@@ -449,6 +459,77 @@ export function FxRatesPage() {
         }}
       />
     </div>
+  )
+}
+
+/** pricing.admin_display_currency: the currency shown beside USD in this panel. */
+function DisplayCurrencyCard({ currencies }: { currencies: string[] }) {
+  const toast = useToast()
+  const [saved, setSaved] = React.useState<string | null>(null)
+  const [saving, setSaving] = React.useState(false)
+
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    getSettingsGroup("pricing", ctrl.signal)
+      .then((settings) =>
+        setSaved(
+          String(
+            settings.find((x) => x.key === "pricing.admin_display_currency")
+              ?.value ?? "NGN"
+          )
+        )
+      )
+      .catch(() => {})
+    return () => ctrl.abort()
+  }, [])
+
+  if (saved === null) return null
+
+  const options = Array.from(new Set(["USD", saved, ...currencies])).sort()
+
+  const change = async (code: string) => {
+    setSaving(true)
+    try {
+      await updateSettingsGroup("pricing", { admin_display_currency: code })
+      setSaved(code)
+      resetDisplayCurrency()
+      toast.success(
+        "Display currency saved",
+        code === "USD"
+          ? "This panel shows USD only."
+          : `This panel shows approximate ${code} beside USD amounts.`
+      )
+    } catch (err) {
+      toast.error("Could not save", errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+      <div className="max-w-xl min-w-0">
+        <p className="text-sm font-medium">Show amounts in this panel in</p>
+        <p className="text-xs text-muted-foreground">
+          An approximate value beside every USD figure for you and other admins,
+          at the market rate (no spread). Customers are not affected. The
+          currency needs a rate below; USD turns it off.
+        </p>
+      </div>
+      <Select
+        aria-label="Display currency"
+        value={saved}
+        disabled={saving}
+        onChange={(e) => change(e.target.value)}
+        className="w-32"
+      >
+        {options.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
+      </Select>
+    </Card>
   )
 }
 

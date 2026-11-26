@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link, useParams } from "react-router-dom"
 import { CheckCheck, Loader2, RefreshCw, RotateCcw } from "lucide-react"
 import { useAuth } from "@/auth/auth"
+import { ApproxLocal } from "@/components/approx-local"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/kit"
 import { ReasonDialog } from "@/components/ui/reason-dialog"
@@ -231,6 +232,12 @@ function OrderDetail({
                   "Total charged",
                   <span key="t" className="font-semibold">
                     {fmt(order.total_price)}
+                    {order.total_price.currency === "USD" && (
+                      <ApproxLocal
+                        usd={amount(order.total_price)}
+                        className="ml-2 text-xs font-normal text-muted-foreground"
+                      />
+                    )}
                   </span>,
                 ],
                 [
@@ -467,8 +474,26 @@ function PricingCard({ order }: { order: AdminOrderDetail }) {
     <SectionCard title="Pricing and margin" description="Admins only.">
       <DetailList
         items={[
-          ["Charged", usd4(total)],
-          ["Supplier cost", usd4(cost)],
+          [
+            "Charged",
+            <span key="c">
+              {usd4(total)}
+              <ApproxLocal
+                usd={total}
+                className="ml-2 text-xs text-muted-foreground"
+              />
+            </span>,
+          ],
+          [
+            "Supplier cost",
+            <span key="s">
+              {usd4(cost)}
+              <ApproxLocal
+                usd={cost}
+                className="ml-2 text-xs text-muted-foreground"
+              />
+            </span>,
+          ],
           [
             "Margin",
             <span
@@ -480,6 +505,10 @@ function PricingCard({ order }: { order: AdminOrderDetail }) {
             >
               {usd4(margin)}
               {pct !== null && ` (${pct.toFixed(1)}%)`}
+              <ApproxLocal
+                usd={margin}
+                className="ml-2 text-xs font-normal text-muted-foreground"
+              />
             </span>,
           ],
           ...(p.cost_currency && p.cost_currency !== "USD"

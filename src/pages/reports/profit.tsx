@@ -11,6 +11,7 @@ import {
   RotateCw,
   Truck,
 } from "lucide-react"
+import { ApproxLocal } from "@/components/approx-local"
 import { Button } from "@/components/ui/button"
 import { Card, CardHeader, Input, Select } from "@/components/ui/kit"
 import { Notice, PageHeader } from "@/components/ui/page"
@@ -24,7 +25,7 @@ import {
   type ProfitTotals,
 } from "@/lib/api/reports"
 import { downloadCsv } from "@/lib/csv"
-import { num, usd } from "@/lib/format"
+import { money, num, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 import { TrendChart } from "@/pages/dashboard"
@@ -400,6 +401,10 @@ function Totals({ report }: { report: ProfitReport }) {
               <p className="mt-2 font-heading text-2xl font-semibold tabular-nums">
                 {usd(c.value)}
               </p>
+              <ApproxLocal
+                usd={c.value}
+                className="block text-xs text-muted-foreground"
+              />
               <p className="mt-1 text-xs text-muted-foreground">{c.note}</p>
               <p
                 className={cn(
@@ -436,6 +441,10 @@ function Totals({ report }: { report: ProfitReport }) {
           )
         })}
       </div>
+      <SpreadCard report={report} />
+      <p className="text-xs text-muted-foreground">
+        Naira figures are approximate: today's market rate, without the spread.
+      </p>
       <p className="text-xs text-muted-foreground">
         Compared with {report.previous.from}
         {report.previous.to !== report.previous.from &&
@@ -443,6 +452,39 @@ function Totals({ report }: { report: ProfitReport }) {
         , the {report.days === 1 ? "day" : `${report.days} days`} before.
       </p>
     </div>
+  )
+}
+
+function SpreadCard({ report }: { report: ProfitReport }) {
+  const s = report.spread_profit
+  const usdAmount = amt(s.usd)
+  return (
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <div>
+          <span className="text-[13px] font-medium text-muted-foreground">
+            FX spread earned on deposits
+          </span>
+          <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">
+            {s.display === null
+              ? usd(usdAmount)
+              : money(Number(s.display.amount), s.display.currency)}
+          </p>
+          {s.display !== null && (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {usd(usdAmount)}
+            </p>
+          )}
+        </div>
+        <p className="max-w-md text-xs text-muted-foreground">
+          {num(s.deposits)} deposit{s.deposits === 1 ? "" : "s"} in another
+          currency. This is before payment-provider fees and conversion costs
+          {s.estimated_deposits > 0 &&
+            `, and ${num(s.estimated_deposits)} of them used today's spread because they were credited before it was recorded`}
+          .
+        </p>
+      </div>
+    </Card>
   )
 }
 
@@ -516,11 +558,23 @@ function Row({ name, r }: { name: React.ReactNode; r: ProfitTotals }) {
     <tr className="hover:bg-muted/40">
       <td className="px-4 py-3">{name}</td>
       <td className="px-4 py-3 text-right tabular-nums">{num(r.orders)}</td>
-      <td className="px-4 py-3 text-right tabular-nums">{usd(amt(r.sales))}</td>
+      <td className="px-4 py-3 text-right tabular-nums">
+        {usd(amt(r.sales))}
+        <ApproxLocal
+          usd={amt(r.sales)}
+          className="block text-[11px] text-muted-foreground"
+        />
+      </td>
       <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
         {usd(amt(r.refunds))}
       </td>
-      <td className="px-4 py-3 text-right tabular-nums">{usd(amt(r.cost))}</td>
+      <td className="px-4 py-3 text-right tabular-nums">
+        {usd(amt(r.cost))}
+        <ApproxLocal
+          usd={amt(r.cost)}
+          className="block text-[11px] text-muted-foreground"
+        />
+      </td>
       <td
         className={cn(
           "px-4 py-3 text-right tabular-nums",
@@ -528,6 +582,10 @@ function Row({ name, r }: { name: React.ReactNode; r: ProfitTotals }) {
         )}
       >
         {usd(profit)}
+        <ApproxLocal
+          usd={profit}
+          className="block text-[11px] text-muted-foreground"
+        />
       </td>
       <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
         {r.margin_pct === null ? "—" : `${r.margin_pct}%`}

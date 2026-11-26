@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { useAuth } from "@/auth/auth"
+import { ApproxLocal } from "@/components/approx-local"
 import { Card, CardHeader } from "@/components/ui/kit"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
@@ -222,6 +223,7 @@ function StatCards({ data }: { data: Dashboard }) {
   const stats: {
     label: string
     value: string
+    usd?: number
     note: string
     icon: React.ElementType
   }[] = [
@@ -239,6 +241,7 @@ function StatCards({ data }: { data: Dashboard }) {
     stats.push({
       label: "Total user balance",
       value: usd(Number(total.amount)),
+      usd: Number(total.amount),
       note: `Held across ${num(funded_wallets)} funded wallet${funded_wallets === 1 ? "" : "s"}`,
       icon: Wallet,
     })
@@ -247,6 +250,7 @@ function StatCards({ data }: { data: Dashboard }) {
     stats.push({
       label: "Total revenue",
       value: usd(Number(overview.total_revenue.amount)),
+      usd: Number(overview.total_revenue.amount),
       note: "All time, after refunds",
       icon: Banknote,
     })
@@ -255,6 +259,7 @@ function StatCards({ data }: { data: Dashboard }) {
     stats.push({
       label: "Total funding",
       value: usd(Number(overview.total_wallet_funding.amount)),
+      usd: Number(overview.total_wallet_funding.amount),
       note: "All wallet deposits credited, all time",
       icon: DollarSign,
     })
@@ -291,12 +296,14 @@ function StatCards({ data }: { data: Dashboard }) {
 function StatCard({
   label,
   value,
+  usd: usdValue,
   note,
   icon: Icon,
   className,
 }: {
   label: string
   value: string
+  usd?: number
   note: string
   icon: React.ElementType
   className?: string
@@ -314,6 +321,12 @@ function StatCard({
       <p className="mt-3 truncate font-heading text-2xl font-semibold tabular-nums sm:text-[28px]">
         {value}
       </p>
+      {usdValue !== undefined && (
+        <ApproxLocal
+          usd={usdValue}
+          className="block text-xs text-muted-foreground"
+        />
+      )}
       <p className="mt-1 text-xs text-muted-foreground">{note}</p>
     </Card>
   )
@@ -540,9 +553,7 @@ function ServiceBreakdown({ data }: { data: Dashboard }) {
 
   if (rows.length === 0) {
     return (
-      <p className="px-5 pb-5 text-sm text-muted-foreground">
-        No sales yet.
-      </p>
+      <p className="px-5 pb-5 text-sm text-muted-foreground">No sales yet.</p>
     )
   }
 

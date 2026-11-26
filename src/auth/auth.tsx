@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Navigate, Outlet, useLocation } from "react-router-dom"
 import { Loader2 } from "lucide-react"
+import { resetDisplayCurrency } from "@/lib/api/display-currency"
 import { ForbiddenPage } from "@/pages/errors"
 import {
   ApiError,
@@ -220,6 +221,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cancelSignIn: () => setChallenge(null),
       signOut: async (opts) => {
         await authApi.logout(opts).catch(() => {})
+        resetDisplayCurrency()
         clear()
       },
       refresh: async () => {

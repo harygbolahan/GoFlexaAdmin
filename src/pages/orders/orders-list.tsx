@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react"
 import { useAuth } from "@/auth/auth"
+import { ApproxLocal } from "@/components/approx-local"
 import { CustomerCell } from "@/components/customer-cell"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -371,6 +372,12 @@ export function OrdersListPage() {
       cell: (o) => (
         <div className="tabular-nums">
           <p className="font-medium">{fmt(o.total_price)}</p>
+          {o.total_price.currency === "USD" && (
+            <ApproxLocal
+              usd={amount(o.total_price)}
+              className="block text-xs text-muted-foreground"
+            />
+          )}
           {o.refunded && (
             <p className="text-xs text-muted-foreground">
               Refunded {fmt(o.refunded)}
@@ -705,6 +712,10 @@ function Margin({ order }: { order: AdminOrder }) {
       )}
     >
       {usd4(m)}
+      <ApproxLocal
+        usd={m}
+        className="block text-xs font-normal text-muted-foreground"
+      />
     </span>
   )
 }

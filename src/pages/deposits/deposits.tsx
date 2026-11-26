@@ -124,12 +124,14 @@ function DepositStatCards() {
     {
       label: "Credited, 7 days",
       value: fmt(stats.last_7_days.credited),
+      usd: Number(stats.last_7_days.credited.amount),
       note: `${num(stats.last_7_days.count)} deposit${stats.last_7_days.count === 1 ? "" : "s"}`,
       icon: Banknote,
     },
     {
       label: "Credited, 30 days",
       value: fmt(stats.last_30_days.credited),
+      usd: Number(stats.last_30_days.credited.amount),
       note: `${fmt(stats.last_30_days.fees)} in fees`,
       icon: TrendingUp,
     },
@@ -723,6 +725,25 @@ function DepositDetail({
                 ["Requested", fmt(deposit.requested)],
                 ["Paid", fmt(deposit.paid)],
                 ["Fee", fmt(deposit.fee)],
+                ...(deposit.spread
+                  ? ([
+                      [
+                        "FX spread kept",
+                        <span key="sp">
+                          {fmt(deposit.spread.local)}{" "}
+                          <span className="text-xs text-muted-foreground">
+                            ({fmt(deposit.spread.usd)} at{" "}
+                            {Number(deposit.spread.market_rate).toLocaleString(
+                              "en-US",
+                              { maximumFractionDigits: 2 }
+                            )}{" "}
+                            {deposit.spread.local.currency} per USD, the market
+                            rate)
+                          </span>
+                        </span>,
+                      ],
+                    ] as [string, React.ReactNode][])
+                  : []),
                 [
                   "Credited to wallet",
                   <span
