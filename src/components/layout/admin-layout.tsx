@@ -7,7 +7,6 @@ import {
   Menu as MenuIcon,
   Moon,
   ScrollText,
-  ShieldCheck,
   Sun,
   UserCog,
   X,
@@ -170,16 +169,6 @@ export function AdminLayout() {
             )
           })}
         </nav>
-
-        <div className="m-3 mt-0 shrink-0 rounded-xl border border-sidebar-border bg-sidebar-accent/50 px-3 py-2.5">
-          <div className="flex items-center gap-2 text-[13px] font-medium">
-            <ShieldCheck className="size-4 text-success" />
-            Demo data
-          </div>
-          <p className="mt-0.5 text-xs leading-4 text-sidebar-foreground/55">
-            Sample records. Nothing is saved.
-          </p>
-        </div>
       </aside>
 
       <div className="lg:pl-64">
@@ -187,9 +176,6 @@ export function AdminLayout() {
         <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:py-8">
           <Outlet />
         </main>
-        <footer className="mx-auto max-w-7xl px-4 pb-8 text-xs text-muted-foreground sm:px-6">
-          GoFlexa Admin · demo build
-        </footer>
       </div>
     </div>
   )
