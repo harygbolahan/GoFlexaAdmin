@@ -8,15 +8,13 @@ import {
   LifeBuoy,
   Loader2,
   RefreshCcw,
-  RotateCw,
   ShoppingCart,
   UserPlus,
   Users,
   Wallet,
 } from "lucide-react"
 import { useAuth } from "@/auth/auth"
-import { Button } from "@/components/ui/button"
-import { Card, CardHeader, Segmented } from "@/components/ui/kit"
+import { Card, CardHeader } from "@/components/ui/kit"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { verticalLabel, type Vertical } from "@/data/common"
@@ -27,7 +25,6 @@ import {
   getSupplierBalances,
   type AuditEntry,
   type Dashboard,
-  type DashboardRange,
   type SeriesPoint,
   type SupplierBalances,
 } from "@/lib/api/dashboard"
@@ -38,11 +35,8 @@ import { cn } from "@/lib/utils"
 
 const REFRESH_MS = 60_000
 
-const RANGES: { value: DashboardRange; label: string }[] = [
-  { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "90d", label: "90 days" },
-]
+/** The dashboard always reports on everything since the first order. */
+const RANGE = "all"
 
 const isAbort = (err: unknown) =>
   err instanceof DOMException && err.name === "AbortError"
@@ -79,23 +73,18 @@ function timeAgo(iso: string): string {
 export function DashboardPage() {
   usePageTitle("Dashboard")
   const { isAdmin } = useAuth()
-  const [range, setRange] = React.useState<DashboardRange>("30d")
   const [data, setData] = React.useState<Dashboard | null>(null)
   const [error, setError] = React.useState<string | null>(null)
-  /** The range + refresh the last finished request was for; loading until it matches. */
-  const [settledKey, setSettledKey] = React.useState<string | null>(null)
   const [balances, setBalances] = React.useState<SupplierBalances | null>(null)
   const [balancesError, setBalancesError] = React.useState<string | null>(null)
   const [activity, setActivity] = React.useState<AuditEntry[] | null>(null)
   const [activityError, setActivityError] = React.useState<string | null>(null)
   const [tick, setTick] = React.useState(0)
-  const requestKey = `${range}:${tick}`
-  const loading = settledKey !== requestKey
 
-  // The period numbers: on load, on a range change, on refresh.
+  // The numbers: on load, then every minute.
   React.useEffect(() => {
     const ctrl = new AbortController()
-    getDashboard(range, ctrl.signal)
+    getDashboard(RANGE, ctrl.signal)
       .then((d) => {
         setData(d)
         setError(null)
@@ -105,11 +94,10 @@ export function DashboardPage() {
           !isAbort(err) &&
           setError(errorMessage(err, "Couldn't load the dashboard."))
       )
-      .finally(() => !ctrl.signal.aborted && setSettledKey(`${range}:${tick}`))
     return () => ctrl.abort()
-  }, [range, tick])
+  }, [tick])
 
-  // Admin-only panels don't depend on the range.
+  // Admin-only panels.
   React.useEffect(() => {
     if (!isAdmin) return
     const ctrl = new AbortController()
@@ -152,27 +140,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="How the marketplace is performing. Days are in UTC."
-        actions={
-          <div className="flex items-center gap-2">
-            <Segmented
-              label="Date range"
-              value={range}
-              onChange={setRange}
-              options={RANGES}
-            />
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={refresh}
-              disabled={loading}
-              aria-label="Refresh"
-              title="Refresh"
-            >
-              {loading ? <Loader2 className="animate-spin" /> : <RotateCw />}
-            </Button>
-          </div>
-        }
+        description="How the marketplace is performing, all time. Days are in UTC."
       />
 
       {error && (
@@ -217,7 +185,7 @@ export function DashboardPage() {
               <Card>
                 <CardHeader
                   title="Revenue by service"
-                  description={`Share of the last ${data.days} days`}
+                  description="Share of all sales"
                 />
                 <ServiceBreakdown data={data} />
               </Card>
@@ -265,15 +233,7 @@ function StatCards({ data }: { data: Dashboard }) {
     },
   ]
 
-  if (overview.total_revenue) {
-    stats.push({
-      label: "Total revenue",
-      value: usd(Number(overview.total_revenue.amount)),
-      note: "All time, after refunds",
-      icon: DollarSign,
-    })
-  }
-  // Admins only: the API leaves customer_balances out for other staff.
+  // Money figures come back for admins only.
   if (data.customer_balances) {
     const { total, funded_wallets } = data.customer_balances
     stats.push({
@@ -281,6 +241,22 @@ function StatCards({ data }: { data: Dashboard }) {
       value: usd(Number(total.amount)),
       note: `Held across ${num(funded_wallets)} funded wallet${funded_wallets === 1 ? "" : "s"}`,
       icon: Wallet,
+    })
+  }
+  if (overview.total_revenue) {
+    stats.push({
+      label: "Total revenue",
+      value: usd(Number(overview.total_revenue.amount)),
+      note: "All time, after refunds",
+      icon: Banknote,
+    })
+  }
+  if (overview.total_wallet_funding) {
+    stats.push({
+      label: "Total funding",
+      value: usd(Number(overview.total_wallet_funding.amount)),
+      note: "All wallet deposits credited, all time",
+      icon: DollarSign,
     })
   }
   stats.push(
@@ -291,7 +267,7 @@ function StatCards({ data }: { data: Dashboard }) {
       icon: ShoppingCart,
     },
     {
-      label: "New users today",
+      label: "Registrations today",
       value: num(overview.new_users_today),
       note: "Signed up since midnight (UTC)",
       icon: UserPlus,
@@ -302,8 +278,7 @@ function StatCards({ data }: { data: Dashboard }) {
     <div
       className={cn(
         "grid grid-cols-2 gap-3 sm:gap-4",
-        stats.length > 2 &&
-          (stats.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4")
+        stats.length > 2 && "xl:grid-cols-3"
       )}
     >
       {stats.map((s) => (
@@ -318,14 +293,16 @@ function StatCard({
   value,
   note,
   icon: Icon,
+  className,
 }: {
   label: string
   value: string
   note: string
   icon: React.ElementType
+  className?: string
 }) {
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className={cn("p-4 sm:p-5", className)}>
       <div className="flex items-center justify-between">
         <span className="text-[13px] font-medium text-muted-foreground">
           {label}
@@ -349,14 +326,14 @@ function TrendHeader({ data }: { data: Dashboard }) {
     return (
       <CardHeader
         title="Revenue"
-        description={`${usd(Number(data.totals.revenue.current.amount))} over the last ${data.days} days`}
+        description={`${usd(Number(data.totals.revenue.current.amount))} all time`}
       />
     )
   }
   return (
     <CardHeader
       title="Orders"
-      description={`${num(data.totals.orders.current)} over the last ${data.days} days`}
+      description={`${num(data.totals.orders.current)} all time`}
     />
   )
 }
@@ -564,7 +541,7 @@ function ServiceBreakdown({ data }: { data: Dashboard }) {
   if (rows.length === 0) {
     return (
       <p className="px-5 pb-5 text-sm text-muted-foreground">
-        No sales in this period yet.
+        No sales yet.
       </p>
     )
   }

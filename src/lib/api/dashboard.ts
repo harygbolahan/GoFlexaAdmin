@@ -6,7 +6,7 @@ import { api, apiPage } from "./client"
  * service come back for admins only (`can_see_money`). Days are UTC.
  */
 
-export type DashboardRange = "7d" | "30d" | "90d"
+export type DashboardRange = "7d" | "30d" | "90d" | "all"
 
 export interface ApiMoney {
   amount: string
@@ -55,6 +55,10 @@ export interface Dashboard {
     new_users_today: number
     /** All revenue ever, after refunds. Admins only. */
     total_revenue?: ApiMoney
+    /** All profit ever (revenue less supplier cost). Admins only. */
+    total_profit?: ApiMoney
+    /** Every deposit credited to customer wallets, all time. Admins only. */
+    total_wallet_funding?: ApiMoney
   }
   series: SeriesPoint[]
   by_vertical?: VerticalShare[]
