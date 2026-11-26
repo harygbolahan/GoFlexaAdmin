@@ -51,6 +51,7 @@ import { MarkupsPage } from "@/pages/pricing/markups"
 import { OverridesPage } from "@/pages/pricing/overrides"
 import { SettingsGroupPage, SettingsIndexPage } from "@/pages/settings/settings"
 import { AuditLogsPage } from "@/pages/audit-logs"
+import { QueuesPage } from "@/pages/queues"
 import { NotificationsPage } from "@/pages/notifications"
 import { ProfilePage } from "@/pages/profile"
 import { LabPage } from "@/pages/lab"
@@ -168,6 +169,7 @@ export function App() {
             <Route path="settings" element={<SettingsIndexPage />} />
             <Route path="settings/:group" element={<SettingsGroupPage />} />
             <Route path="audit-logs" element={<AuditLogsPage />} />
+            <Route path="queues" element={<QueuesPage />} />
           </Route>
 
           <Route path="*" element={<NotFoundPage />} />

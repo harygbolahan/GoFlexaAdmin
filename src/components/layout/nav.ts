@@ -7,6 +7,7 @@ import {
   Megaphone,
   TrendingUp,
   KeyRound,
+  Layers,
   LayoutDashboard,
   LifeBuoy,
   type LucideIcon,
@@ -158,6 +159,12 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/tutorials",
         label: "Tutorials",
         icon: GraduationCap,
+        adminOnly: true,
+      },
+      {
+        to: "/queues",
+        label: "Queues",
+        icon: Layers,
         adminOnly: true,
       },
       {
