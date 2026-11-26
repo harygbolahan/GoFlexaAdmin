@@ -649,7 +649,7 @@ export function ListingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Logs & accounts"
+        title="Verified Social Media Accounts"
         description={`Stock from the account suppliers, resold with your markup.${lastSync ? ` Last synced ${timeAgo(lastSync)}.` : ""}`}
         actions={
           <>
@@ -1361,7 +1361,7 @@ export function AccountCategoriesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Logs & accounts"
+        title="Verified Social Media Accounts"
         description="The categories customers browse. Supplier listings are mapped into these."
         actions={
           <Button onClick={() => setDialog({ category: null })}>
@@ -1749,7 +1749,7 @@ export function CategoryMappingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Logs & accounts"
+        title="Verified Social Media Accounts"
         description="Each supplier groups stock its own way. Map those groups into your categories. A listing given a category by hand keeps it."
       />
       <SubNav items={SUBNAV} />

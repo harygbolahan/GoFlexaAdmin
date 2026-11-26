@@ -228,7 +228,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           },
           {
             key: "features.logs",
-            label: "Logs / accounts",
+            label: "Verified Social Media Accounts",
             confirmOff: "Customers can no longer buy logs and accounts.",
           },
           {
@@ -803,11 +803,28 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
   },
   {
     slug: "accounts",
-    label: "Logs & accounts",
+    label: "Verified Social Media Accounts",
     description:
       "Supplier keys, warranty and stock-safety rules for logs and accounts.",
     icon: KeyRound,
     sections: [
+      {
+        title: "Popular first",
+        description:
+          "The platforms customers see at the top of the platform list, under a Popular heading, in the order you set. Everything else follows the category order.",
+        fields: [
+          {
+            key: "accounts.popular_platforms",
+            label: "Popular platforms",
+            hint: "Platform names as customers see them, e.g. Facebook, TikTok. A name matches the start of the category name, so Facebook covers Facebook Accounts. Not case sensitive. Leave empty to use the category order only.",
+            editor: {
+              kind: "lines",
+              placeholder: "e.g. Facebook",
+              addLabel: "Add a platform",
+            },
+          },
+        ],
+      },
       {
         title: "Behaviour",
         fields: [

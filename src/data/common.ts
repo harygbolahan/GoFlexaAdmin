@@ -19,7 +19,7 @@ export const VERTICALS: { key: Vertical; label: string }[] = [
   { key: "esim", label: "eSIM" },
   { key: "boosting", label: "Boosting" },
   { key: "data", label: "Data" },
-  { key: "logs", label: "Logs & accounts" },
+  { key: "logs", label: "Verified Social Media Accounts" },
 ]
 
 export const verticalLabel = (key: Vertical): string =>

@@ -268,7 +268,7 @@ function ProviderDetail({ id }: { id: number }) {
                   else
                     toast.success(
                       "Sync started",
-                      "It runs in the background. Follow it on Logs & accounts."
+                      "It runs in the background. Follow it on Verified Social Media Accounts."
                     )
                 },
               }

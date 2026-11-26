@@ -138,7 +138,7 @@ export function QueuesPage() {
     },
     {
       key: "accounts",
-      label: "Logs & accounts",
+      label: "Verified Social Media Accounts",
       hint: "All suppliers",
       run: async () => {
         const rows = await syncListings()

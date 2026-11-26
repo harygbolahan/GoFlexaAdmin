@@ -310,7 +310,6 @@ export function ProfitPage() {
 
           <BreakdownTable
             title="By service"
-            description="Airtime is shown apart from data bundles."
             rows={data.by_service}
             name={(r) => serviceLabel(r.service ?? "")}
             total={data.totals}
@@ -496,7 +495,7 @@ function BreakdownTable({
   total,
 }: {
   title: string
-  description: string
+  description?: string
   rows: ProfitRow[]
   name: (r: ProfitRow) => React.ReactNode
   total?: ProfitTotals

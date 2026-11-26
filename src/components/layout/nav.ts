@@ -122,7 +122,7 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       {
         to: "/accounts/listings",
-        label: "Logs & accounts",
+        label: "Verified Social Media Accounts",
         icon: KeyRound,
         match: [
           "/accounts/listings",
