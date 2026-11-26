@@ -16,7 +16,7 @@ import { useConfirm } from "@/components/ui/modal"
 import { EmptyState, Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
-import { TIERS, type UserTier } from "@/data/common"
+import { useLevels } from "@/lib/api/config"
 import { ApiError, errorMessage } from "@/lib/api/client"
 import {
   cancelBroadcast,
@@ -55,7 +55,8 @@ export function BroadcastsPage() {
     "mail",
     "database",
   ])
-  const [tier, setTier] = React.useState("")
+  const [level, setLevel] = React.useState("")
+  const levels = useLevels()
   const [below, setBelow] = React.useState("")
   const [above, setAbove] = React.useState("")
   const [active, setActive] = React.useState("")
@@ -66,13 +67,13 @@ export function BroadcastsPage() {
 
   const audience: Audience = React.useMemo(
     () => ({
-      ...(tier ? { tier: tier as UserTier } : {}),
+      ...(level ? { level } : {}),
       ...(below ? { balance_below: below } : {}),
       ...(above ? { balance_above: above } : {}),
       ...(active ? { active_within_days: Number(active) } : {}),
       ...(verified ? { email_verified: verified === "yes" } : {}),
     }),
-    [tier, below, above, active, verified]
+    [level, below, above, active, verified]
   )
   const audienceKey = JSON.stringify(audience)
 
@@ -328,12 +329,12 @@ export function BroadcastsPage() {
               description="Active customers only; staff and suspended accounts never."
             />
             <div className="space-y-3 px-5 pb-5">
-              <Field label="Tier">
-                <Select value={tier} onChange={(e) => setTier(e.target.value)}>
-                  <option value="">Every tier</option>
-                  {TIERS.map((t) => (
-                    <option key={t.key} value={t.key}>
-                      {t.label}
+              <Field label="Level">
+                <Select value={level} onChange={(e) => setLevel(e.target.value)}>
+                  <option value="">Every level</option>
+                  {levels.map((l) => (
+                    <option key={l.key} value={l.key}>
+                      {l.name}
                     </option>
                   ))}
                 </Select>

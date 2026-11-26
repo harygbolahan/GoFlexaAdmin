@@ -43,7 +43,7 @@ import { EnabledBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
 import {
   OverrideDialog,
-  tierPrice,
+  servicePrice,
   usePricingRules,
 } from "@/components/pricing/override-dialog"
 import { OverrideCell, overridesLink } from "@/components/pricing/override-cell"
@@ -1206,22 +1206,22 @@ export function ServicesPage() {
     }
   }
 
-  const endUserPrice = (s: SmmService) => {
+  /** The price before any level discount, with this item's override if it has one. */
+  const basePrice = (s: SmmService) => {
     if (!rules) return null
     const own =
-      s.overrides.find((o) => o.is_active && o.tier === "end_user") ??
-      s.overrides.find((o) => o.is_active && o.tier === null)
+      s.overrides.find((o) => o.is_active)
     const cost = Number(s.rate_per_1000_usd)
     if (!(cost > 0)) return null
     if (own) {
       const fake = { ...rules, markups: { ...rules.markups } }
-      fake.markups["pricing.markup_boosting_end_user"] = {
+      fake.markups["pricing.markup_boosting"] = {
         type: own.markup_type,
         value: own.markup_value,
       }
-      return tierPrice(fake, "boosting", "end_user", cost)
+      return servicePrice(fake, "boosting", cost)
     }
-    return tierPrice(rules, "boosting", "end_user", cost)
+    return servicePrice(rules, "boosting", cost)
   }
 
   const columns: Column<SmmService>[] = [
@@ -1270,16 +1270,16 @@ export function ServicesPage() {
     },
     {
       id: "price",
-      header: "Price / 1k",
+      header: "Base price / 1k",
       align: "right",
       cell: (s) => {
-        const p = endUserPrice(s)
+        const p = basePrice(s)
         return p === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
           <span
             className="tabular-nums"
-            title="End-user price, before any reseller or API tier"
+            title="Standard price, before any level discount"
           >
             {usd(p)}
           </span>
@@ -1322,7 +1322,7 @@ export function ServicesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Boosting"
-        description="Rename, recategorise, list or hide each panel service. Prices come from tier markups, with optional per-service overrides."
+        description="Rename, recategorise, list or hide each panel service. Prices come from the markup for boosting, with optional per-service overrides."
       />
       <SubNav items={SUBNAV} />
 

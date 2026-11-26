@@ -22,9 +22,8 @@ import {
   previewPrice,
   updatePriceOverride,
   type PriceOverride,
-  type Tier,
 } from "@/lib/api/pricing"
-import { TIERS, VERTICALS, tierLabel } from "@/data/common"
+import { VERTICALS } from "@/data/common"
 import { fullDateTime, timeAgo, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import {
@@ -46,7 +45,6 @@ export function OverridesPage() {
   const [vertical, setVertical] = React.useState<"" | OrderVertical>(
     () => (params.get("vertical") as OrderVertical | null) ?? ""
   )
-  const [tier, setTier] = React.useState<"" | Tier | "all">("")
   const [active, setActive] = React.useState<"" | "on" | "off">("")
   const [page, setPage] = React.useState(1)
   const [rows, setRows] = React.useState<PriceOverride[] | null>(null)
@@ -62,7 +60,6 @@ export function OverridesPage() {
 
   const queryKey = JSON.stringify([
     vertical,
-    tier,
     active,
     page,
     version,
@@ -74,7 +71,6 @@ export function OverridesPage() {
     const ctrl = new AbortController()
     const key = JSON.stringify([
       vertical,
-      tier,
       active,
       page,
       version,
@@ -84,7 +80,6 @@ export function OverridesPage() {
       {
         vertical: vertical || undefined,
         service_key: serviceKey || undefined,
-        tier: tier || undefined,
         is_active: active === "" ? undefined : active === "on",
         page,
         per_page: perPage,
@@ -99,7 +94,7 @@ export function OverridesPage() {
       .catch((err) => !ctrl.signal.aborted && setError(err))
       .finally(() => !ctrl.signal.aborted && setLoadedKey(key))
     return () => ctrl.abort()
-  }, [vertical, tier, active, page, version, serviceKey, perPage])
+  }, [vertical, active, page, version, serviceKey, perPage])
 
   const filter =
     <T,>(set: (v: T) => void) =>
@@ -120,7 +115,7 @@ export function OverridesPage() {
         on ? "Override on" : "Override off",
         on
           ? `${nameOf(o)} uses this markup again.`
-          : `${nameOf(o)} falls back to the tier markup.`
+          : `${nameOf(o)} falls back to the standard markup.`
       )
     } catch (err) {
       replace(o)
@@ -137,7 +132,7 @@ export function OverridesPage() {
   const remove = async (o: PriceOverride) => {
     const ok = await confirm({
       title: "Delete this override?",
-      description: `${nameOf(o)} goes back to the ${o.tier ? tierLabel(o.tier) : "tier"} markup. The change is written to the audit log.`,
+      description: `${nameOf(o)} goes back to the standard markup. The change is written to the audit log.`,
       confirmLabel: "Delete override",
       tone: "danger",
     })
@@ -189,16 +184,6 @@ export function OverridesPage() {
       id: "vertical",
       header: "Type",
       cell: (o) => vLabel(o.vertical),
-    },
-    {
-      id: "tier",
-      header: "Applies to",
-      cell: (o) =>
-        o.tier ? (
-          tierLabel(o.tier)
-        ) : (
-          <span className="text-muted-foreground">Every tier</span>
-        ),
     },
     {
       id: "markup",
@@ -273,7 +258,7 @@ export function OverridesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Pricing"
-        description="A different markup for one service, for every tier or for one tier only. The tier's own override beats an every-tier one."
+        description="A different markup for one service, for every customer. Level discounts still come off it."
         actions={
           <Button onClick={() => setDialog({ override: null })}>
             <Plus /> Add override
@@ -346,11 +331,11 @@ export function OverridesPage() {
         }}
         empty={{
           title:
-            vertical || tier || active ? "No overrides match" : "No overrides",
+            vertical || active ? "No overrides match" : "No overrides",
           description:
-            vertical || tier || active
+            vertical || active
               ? "Try other filters."
-              : "Every service uses its tier markup.",
+              : "Every service uses its standard markup.",
         }}
         toolbar={
           <div className="flex flex-wrap gap-2">
@@ -366,22 +351,6 @@ export function OverridesPage() {
               {VERTICALS.map((v) => (
                 <option key={v.key} value={v.key}>
                   {v.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label="Filter by tier"
-              value={tier}
-              onChange={(e) =>
-                filter(setTier)(e.target.value as "" | Tier | "all")
-              }
-              className="w-44"
-            >
-              <option value="">Any tier</option>
-              <option value="all">Every tier only</option>
-              {TIERS.map((t) => (
-                <option key={t.key} value={t.key}>
-                  {t.label} only
                 </option>
               ))}
             </Select>
@@ -428,7 +397,7 @@ export function OverridesPage() {
         onSaved={(o, created) => {
           toast.success(
             created ? "Override added" : "Override updated",
-            `${nameOf(o)}: ${markupText(o.markup_type, o.markup_value)} for ${o.tier ? tierLabel(o.tier) : "every tier"}. New quotes use it right away.`
+            `${nameOf(o)}: ${markupText(o.markup_type, o.markup_value)} for every customer. New quotes use it right away.`
           )
           if (created) setVersion((v) => v + 1)
           else replace(o)

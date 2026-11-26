@@ -17,10 +17,10 @@ import {
   type PickerService,
   type PriceOverride,
   type PricedService,
-  type Tier,
 } from "@/lib/api/pricing"
 import { getSettingsGroup, type Setting } from "@/lib/api/settings"
-import { TIERS, VERTICALS, verticalLabel } from "@/data/common"
+import { VERTICALS, verticalLabel } from "@/data/common"
+import { useLevels, type ConfiguredLevel } from "@/lib/api/config"
 import { fullDateTime, timeAgo, usd } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { costText, isDecimal, markupText } from "@/pages/pricing/shared"
@@ -79,28 +79,32 @@ export function usePricingRules(): PricingRules | null {
   return rules
 }
 
-/** Today's price for one unit at the tier's markup (no override). */
-export function tierPrice(
+/**
+ * Today's price for one unit at the vertical's markup (no override), before
+ * any level discount unless one is given.
+ */
+export function servicePrice(
   rules: PricingRules,
   vertical: OrderVertical,
-  tier: Tier,
-  costUsd: number
+  costUsd: number,
+  discountPct = 0
 ): number | null {
-  const m = rules.markups[markupKey(vertical, tier)]
+  const m = rules.markups[markupKey(vertical)]
   if (!m) return null
   return (
     previewPrice(
       costUsd,
       { type: m.type, value: Number(m.value) },
       rules.minPct,
-      rules.minFlat
+      rules.minFlat,
+      discountPct
     )?.price ?? null
   )
 }
 
 /* --------------------------------- Dialog ---------------------------------- */
 
-type DialogErrors = Partial<Record<"service" | "tier" | "value", string>>
+type DialogErrors = Partial<Record<"service" | "value", string>>
 
 export function OverrideDialog({
   open,
@@ -127,7 +131,6 @@ export function OverrideDialog({
   const [searching, setSearching] = React.useState(false)
   const [searchError, setSearchError] = React.useState<string | null>(null)
   const [picked, setPicked] = React.useState<PickerService | null>(null)
-  const [tier, setTier] = React.useState<"" | Tier>("")
   const [type, setType] = React.useState<MarkupType>("percent")
   const [value, setValue] = React.useState("")
   const [isActive, setIsActive] = React.useState(true)
@@ -143,7 +146,6 @@ export function OverrideDialog({
       setResults(null)
       setSearchError(null)
       setPicked(preset)
-      setTier(override?.tier ?? "")
       setType(override?.markup_type ?? "percent")
       setValue(override ? String(Number(override.markup_value)) : "")
       setIsActive(override?.is_active ?? true)
@@ -176,15 +178,15 @@ export function OverrideDialog({
   const service: PricedService | null = editing
     ? (override?.service ?? null)
     : picked
-  const taken = new Set((picked?.overrides ?? []).map((o) => o.tier ?? "every"))
+  const taken = (picked?.overrides ?? []).length > 0
 
   const save = async () => {
     const found: DialogErrors = {}
     if (!editing && !picked) found.service = "Pick the service this is for."
     if (!isDecimal(value)) found.value = "Enter 0 or more, up to 4 decimals."
     else if (Number(value) > 100000) found.value = "Keep it to 100,000 or less."
-    if (!editing && taken.has(tier || "every"))
-      found.tier = "This service already has an override for that tier."
+    if (!editing && taken)
+      found.service = "This service already has an override. Edit that one instead."
     setErrors(found)
     if (Object.keys(found).length) return
 
@@ -192,7 +194,6 @@ export function OverrideDialog({
     try {
       if (editing && override) {
         const change: Parameters<typeof updatePriceOverride>[1] = {}
-        if ((tier || null) !== override.tier) change.tier = tier || null
         if (type !== override.markup_type) change.markup_type = type
         if (Number(value) !== Number(override.markup_value))
           change.markup_value = value.trim()
@@ -207,7 +208,6 @@ export function OverrideDialog({
           await createPriceOverride({
             vertical,
             service_key: picked.service_key,
-            tier: tier || null,
             markup_type: type,
             markup_value: value.trim(),
             is_active: isActive,
@@ -220,7 +220,6 @@ export function OverrideDialog({
       const fields = fieldErrors(err, {
         service_key: "service",
         vertical: "service",
-        tier: "tier",
         markup_value: "value",
         markup_type: "value",
       } as const)
@@ -235,7 +234,7 @@ export function OverrideDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? "Edit override" : "Add override"}
-      description="Replaces the tier markup for one service."
+      description="Replaces the standard markup for one service. Level discounts still come off it."
       size="lg"
       locked={saving}
       footer={
@@ -387,31 +386,7 @@ export function OverrideDialog({
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Applies to" error={errors.tier}>
-            <Select
-              value={tier}
-              onChange={(e) => {
-                setTier(e.target.value as "" | Tier)
-                setErrors((x) => ({ ...x, tier: undefined }))
-              }}
-              aria-invalid={Boolean(errors.tier)}
-            >
-              <option value="" disabled={!editing && taken.has("every")}>
-                Every tier{!editing && taken.has("every") ? " (has one)" : ""}
-              </option>
-              {TIERS.map((t) => (
-                <option
-                  key={t.key}
-                  value={t.key}
-                  disabled={!editing && taken.has(t.key)}
-                >
-                  {t.label}
-                  {!editing && taken.has(t.key) ? " (has one)" : ""}
-                </option>
-              ))}
-            </Select>
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Markup" error={errors.value}>
             <div className="flex gap-1.5">
               <Select
@@ -446,24 +421,18 @@ export function OverrideDialog({
                 label="Override active"
               />
               <span className="text-sm text-muted-foreground">
-                {isActive ? "On" : "Off: the tier markup applies"}
+                {isActive ? "On" : "Off: the standard markup applies"}
               </span>
             </div>
           </div>
         </div>
 
         {service && rules && (
-          <TierPreview
+          <LevelPreview
             vertical={editing ? override!.vertical : vertical}
             service={service}
             rules={rules}
-            tier={tier || null}
             markup={{ type, value: value.trim() }}
-            others={
-              editing
-                ? []
-                : (picked?.overrides ?? []).map((o) => o.tier ?? "every")
-            }
             active={isActive}
           />
         )}
@@ -514,25 +483,25 @@ export function ServiceCard({
   )
 }
 
-/** Today's price per tier: with the tier markup, and with this override. */
-export function TierPreview({
+
+/**
+ * Today's price at each level: with the standard markup, and with this
+ * override. The level discount comes off either one.
+ */
+export function LevelPreview({
   vertical,
   service,
   rules,
-  tier,
   markup,
-  others,
   active,
 }: {
   vertical: OrderVertical
   service: PricedService
   rules: PricingRules
-  tier: Tier | null
   markup: { type: MarkupType; value: string }
-  /** Tiers that already have their own override (create only). */
-  others: string[]
   active: boolean
 }) {
+  const levels: ConfiguredLevel[] = useLevels()
   if (service.cost_usd === null)
     return (
       <Notice tone="info" title="No preview">
@@ -542,6 +511,7 @@ export function TierPreview({
   const cost = Number(service.cost_usd)
   const valid = isDecimal(markup.value)
   const per = service.unit === "per_1000" ? " per 1,000" : ""
+  const standard = rules.markups[markupKey(vertical)]
   return (
     <div className="overflow-hidden rounded-lg border">
       <p className="border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -551,50 +521,54 @@ export function TierPreview({
           ? " (the cheapest country)"
           : ""}
         . Minimum margin included.
+        {standard && ` Standard markup: ${markupText(standard.type, standard.value)}.`}
       </p>
       <table className="w-full text-sm">
         <thead className="text-xs text-muted-foreground">
           <tr>
-            <th className="px-3 py-2 text-left font-medium">Tier</th>
-            <th className="px-3 py-2 text-right font-medium">Tier markup</th>
+            <th className="px-3 py-2 text-left font-medium">Level</th>
+            <th className="px-3 py-2 text-right font-medium">
+              Standard markup
+            </th>
             <th className="px-3 py-2 text-right font-medium">
               With this override
             </th>
           </tr>
         </thead>
         <tbody className="divide-y">
-          {TIERS.map((t) => {
-            const tierMarkup = rules.markups[markupKey(vertical, t.key as Tier)]
-            const now = tierMarkup
+          {levels.map((level) => {
+            const discount = Number(level.discount_pct)
+            const now = standard
               ? previewPrice(
                   cost,
-                  { type: tierMarkup.type, value: Number(tierMarkup.value) },
+                  { type: standard.type, value: Number(standard.value) },
                   rules.minPct,
-                  rules.minFlat
+                  rules.minFlat,
+                  discount
                 )
               : null
-            const applies =
-              active &&
-              (tier === t.key || (tier === null && !others.includes(t.key)))
             const next =
-              applies && valid
+              active && valid
                 ? previewPrice(
                     cost,
                     { type: markup.type, value: Number(markup.value) },
                     rules.minPct,
-                    rules.minFlat
+                    rules.minFlat,
+                    discount
                   )
                 : null
             return (
-              <tr key={t.key}>
-                <td className="px-3 py-2">{t.label}</td>
-                <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
-                  {now ? usd(now.price) : "—"}
-                  {tierMarkup && (
-                    <span className="ml-1 text-xs">
-                      ({markupText(tierMarkup.type, tierMarkup.value)})
+              <tr key={level.key}>
+                <td className="px-3 py-2">
+                  {level.name}
+                  {discount > 0 && (
+                    <span className="ml-1 text-xs text-muted-foreground">
+                      ({discount}% off)
                     </span>
                   )}
+                </td>
+                <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
+                  {now ? usd(now.price) : "—"}
                 </td>
                 <td className="px-3 py-2 text-right font-medium tabular-nums">
                   {next ? (
@@ -608,13 +582,7 @@ export function TierPreview({
                     </>
                   ) : (
                     <span className="text-xs font-normal text-muted-foreground">
-                      {!active
-                        ? "Off"
-                        : tier === null && others.includes(t.key)
-                          ? "Has its own override"
-                          : applies
-                            ? "—"
-                            : "Unchanged"}
+                      {!active ? "Off" : "—"}
                     </span>
                   )}
                 </td>

@@ -1,5 +1,4 @@
 import { api, apiPage } from "./client"
-import type { UserTier } from "@/data/common"
 
 /**
  * Announcements to customers (admins only): /admin/broadcasts. Each person
@@ -24,7 +23,8 @@ export const CHANNELS: {
 ]
 
 export interface Audience {
-  tier?: UserTier
+  /** A level key from Settings → Levels. */
+  level?: string
   balance_below?: string
   balance_above?: string
   active_within_days?: number

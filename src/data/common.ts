@@ -25,19 +25,6 @@ export const VERTICALS: { key: Vertical; label: string }[] = [
 export const verticalLabel = (key: Vertical): string =>
   VERTICALS.find((v) => v.key === key)?.label ?? key
 
-/* --------------------------------- Tiers ---------------------------------- */
-
-export type UserTier = "end_user" | "reseller" | "api_user"
-
-export const TIERS: { key: UserTier; label: string }[] = [
-  { key: "end_user", label: "End user" },
-  { key: "reseller", label: "Reseller" },
-  { key: "api_user", label: "API user" },
-]
-
-export const tierLabel = (key: UserTier): string =>
-  TIERS.find((t) => t.key === key)?.label ?? key
-
 /* ------------------------------- Id helpers ------------------------------- */
 
 const hex = (n: number, width: number) =>

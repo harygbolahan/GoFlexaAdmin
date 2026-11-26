@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
-import { humanize, tierLabel, verticalLabel } from "@/data/common"
+import { humanize, verticalLabel } from "@/data/common"
+import { levelName, useLevels } from "@/lib/api/config"
 import { ApiError, errorMessage } from "@/lib/api/client"
 import {
   amount,
@@ -392,6 +393,7 @@ function optionalDates(o: AdminOrderDetail): [string, React.ReactNode][] {
 /* ------------------------------- Side cards -------------------------------- */
 
 function CustomerCard({ order }: { order: AdminOrderDetail }) {
+  const levels = useLevels()
   const [balance, setBalance] = React.useState<string | null>(null)
   const u = order.user
 
@@ -433,7 +435,7 @@ function CustomerCard({ order }: { order: AdminOrderDetail }) {
         )}
         <DetailList
           items={[
-            ["Tier at purchase", tierLabel(order.tier_at_purchase)],
+            ["Level at purchase", levelName(levels, order.tier_at_purchase)],
             ["Wallet balance", balance ?? "—"],
           ]}
         />

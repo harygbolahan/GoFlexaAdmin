@@ -29,6 +29,8 @@ export type FieldEditor =
       numeric?: boolean
       suffix?: string
       lower?: boolean
+      /** Turn what is typed into upper case (country codes). */
+      upper?: boolean
       sort?: boolean
     }
   /** A list of sentences, one per row, in order. */
@@ -39,8 +41,8 @@ export type FieldEditor =
       itemLabel: string
       addLabel: string
       columns: RecordColumn[]
-      /** Fills `to` from `from` for items added in this session. */
-      slug?: { from: string; to: string }
+      /** Fills `to` from `from` for items added in this session; `max` caps its length (default 40). */
+      slug?: { from: string; to: string; max?: number }
     }
 
 export interface RecordColumn {
@@ -79,13 +81,14 @@ const asRecord = (v: unknown): Record<string, unknown> =>
 
 const encode = (v: unknown) => JSON.stringify(v, null, 2)
 
-function slugify(text: string): string {
+function slugify(text: string, max = 40): string {
   return text
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
-    .slice(0, 40)
+    .slice(0, max)
+    .replace(/_+$/g, "")
 }
 
 function applyCase(text: string, c?: "upper" | "lower"): string {
@@ -320,7 +323,7 @@ function TagsEditor({
   const commit = (raw: string) => {
     const parts = raw
       .split(/[\s,;]+/)
-      .map((p) => (editor.lower ? p.toLowerCase() : p).trim())
+      .map((p) => (editor.lower ? p.toLowerCase() : editor.upper ? p.toUpperCase() : p).trim())
       .filter(Boolean)
       .filter((p) => !editor.numeric || /^\d+$/.test(p))
     if (!parts.length) {
@@ -555,8 +558,9 @@ function RecordsEditor({
     if (editor.slug && col.name === editor.slug.from) {
       const current = asText(row[editor.slug.to])
       const isNew = !initialKeys.has(current)
-      if (isNew && (current === "" || current === slugify(prevLabel))) {
-        row[editor.slug.to] = slugify(asText(raw))
+      const max = editor.slug.max
+      if (isNew && (current === "" || current === slugify(prevLabel, max))) {
+        row[editor.slug.to] = slugify(asText(raw), max)
       }
     }
     onChange(value.map((r, j) => (j === i ? row : r)))

@@ -26,7 +26,7 @@ import { DetailList, Notice, PageHeader } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import {
   OverrideDialog,
-  tierPrice,
+  servicePrice,
   usePricingRules,
 } from "@/components/pricing/override-dialog"
 import { OverrideCell, overridesLink } from "@/components/pricing/override-cell"
@@ -299,24 +299,24 @@ export function EsimPackagesPage() {
     }
   }
 
-  const endUserPrice = (p: EsimPackage) => {
+  /** The price before any level discount, with this item's override if it has one. */
+  const basePrice = (p: EsimPackage) => {
     if (!rules || !p.cost_usd) return null
     const own =
-      p.overrides.find((o) => o.is_active && o.tier === "end_user") ??
-      p.overrides.find((o) => o.is_active && o.tier === null)
+      p.overrides.find((o) => o.is_active)
     const r = own
       ? {
           ...rules,
           markups: {
             ...rules.markups,
-            "pricing.markup_esim_end_user": {
+            "pricing.markup_esim": {
               type: own.markup_type,
               value: own.markup_value,
             },
           },
         }
       : rules
-    return tierPrice(r, "esim", "end_user", Number(p.cost_usd.amount))
+    return servicePrice(r, "esim", Number(p.cost_usd.amount))
   }
 
   const columns: Column<EsimPackage>[] = [
@@ -378,10 +378,10 @@ export function EsimPackagesPage() {
     },
     {
       id: "price",
-      header: "Price",
+      header: "Base price",
       align: "right",
       cell: (p) => {
-        const price = endUserPrice(p)
+        const price = basePrice(p)
         return price === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
@@ -450,7 +450,7 @@ export function EsimPackagesPage() {
         <p className="text-sm text-muted-foreground">
           {hiddenNew
             ? "New packages from a sync arrive hidden until you list them."
-            : "New packages from a sync go on sale straight away at the tier markup."}{" "}
+            : "New packages from a sync go on sale straight away at the standard markup."}{" "}
           <Link
             to="/settings/esim"
             className="font-medium text-primary hover:underline"

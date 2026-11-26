@@ -7,7 +7,6 @@ import {
   Download,
   Eye,
   KeyRound,
-  Layers,
   Loader2,
   MoreHorizontal,
   Pencil,
@@ -39,14 +38,13 @@ import {
 import { Avatar, Notice, PageHeader } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
 import { errorMessage, type PageMeta } from "@/lib/api/client"
+import { useLevels } from "@/lib/api/config"
 import {
   getUserStats,
   listUsers,
   permissions,
   roleOf,
   ROLE_LABEL,
-  TIER_LABEL,
-  TIERS,
   type AdminUser,
   type UserFilters,
   type UserSort,
@@ -183,7 +181,8 @@ export function UsersListPage() {
   const [params, setParams] = useSearchParams()
 
   const q = params.get("q") ?? ""
-  const tier = params.get("tier") ?? "all"
+  const level = params.get("level") ?? "all"
+  const levels = useLevels()
   const status = params.get("status") ?? "all"
   const role = params.get("role") ?? "all"
   const trashed = params.get("trashed") ?? "without"
@@ -227,7 +226,7 @@ export function UsersListPage() {
 
   const filters: UserFilters = {
     q: q || undefined,
-    tier: tier === "all" ? undefined : (tier as UserFilters["tier"]),
+    level: level === "all" ? undefined : level,
     status: status === "all" ? undefined : (status as UserFilters["status"]),
     role: role === "all" ? undefined : (role as UserFilters["role"]),
     trashed:
@@ -296,9 +295,9 @@ export function UsersListPage() {
       },
     },
     {
-      id: "tier",
-      header: "Tier",
-      cell: (u) => <TierBadge user={u} />,
+      id: "level",
+      header: "Level",
+      cell: (u) => <LevelBadge user={u} />,
     },
     {
       id: "wallet",
@@ -354,7 +353,7 @@ export function UsersListPage() {
 
   const filtersActive =
     q !== "" ||
-    tier !== "all" ||
+    level !== "all" ||
     status !== "all" ||
     role !== "all" ||
     trashed !== "without" ||
@@ -396,7 +395,8 @@ export function UsersListPage() {
             "email",
             "email_verified",
             "phone",
-            "tier",
+            "level",
+            "total_spent_usd",
             "status",
             "role",
             "balance_usd",
@@ -411,7 +411,8 @@ export function UsersListPage() {
             u.email,
             u.email_verified ? "yes" : "no",
             u.phone ?? "",
-            u.tier,
+            u.level.key,
+            u.total_spent.amount,
             u.status,
             roleOf(u),
             u.wallet_balance?.amount ?? "0",
@@ -534,15 +535,15 @@ export function UsersListPage() {
             {/* Two even columns on phones; one row of fixed-width filters from sm up. */}
             <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
               <Select
-                aria-label="Filter by tier"
-                value={tier}
-                onChange={(e) => setParam("tier", e.target.value)}
+                aria-label="Filter by level"
+                value={level}
+                onChange={(e) => setParam("level", e.target.value)}
                 className="w-full sm:w-36"
               >
-                <option value="all">All tiers</option>
-                {TIERS.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.label}
+                <option value="all">All levels</option>
+                {levels.map((l) => (
+                  <option key={l.key} value={l.key}>
+                    {l.name}
                   </option>
                 ))}
               </Select>
@@ -706,18 +707,13 @@ function RoleBadge({ user }: { user: AdminUser }) {
   )
 }
 
-function TierBadge({ user }: { user: AdminUser }) {
+/** The user's spend level; the starting level (no discount) is shown quietly. */
+function LevelBadge({ user }: { user: AdminUser }) {
+  const discount = Number(user.level.discount_pct)
   return (
-    <Badge
-      tone={
-        user.tier === "end_user"
-          ? "neutral"
-          : user.tier === "reseller"
-            ? "brand"
-            : "info"
-      }
-    >
-      {TIER_LABEL[user.tier]}
+    <Badge tone={discount > 0 ? "brand" : "neutral"}>
+      {user.level.name}
+      {discount > 0 && ` · ${discount}%`}
     </Badge>
   )
 }
@@ -792,11 +788,6 @@ function UserMenu({ user, isAdmin }: { user: AdminUser; isAdmin: boolean }) {
       label: "Edit details…",
       run: () => open("edit"),
     },
-    perms.changeTier && {
-      icon: Layers,
-      label: "Change tier…",
-      run: () => open("tier"),
-    },
     perms.manageAccess &&
       !deleted && {
         icon: KeyRound,
@@ -863,7 +854,7 @@ function UserCard({ user, isAdmin }: { user: AdminUser; isAdmin: boolean }) {
           tone={user.status === "active" ? "success" : "danger"}
         />
         <RoleBadge user={user} />
-        <TierBadge user={user} />
+        <LevelBadge user={user} />
         {user.deleted_at && <Badge tone="danger">Deleted</Badge>}
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg bg-muted/40 p-3 text-[13px]">

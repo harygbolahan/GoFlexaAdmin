@@ -1,17 +1,16 @@
 import { api, apiPage } from "./client"
 import type { ApiMoney } from "./dashboard"
-import type { MarkupType, PickerService, Tier } from "./pricing"
+import type { MarkupType, PickerService } from "./pricing"
 
 /**
  * Catalogue admin (admin-only): boosting panels and services, data networks,
  * mappings and plans, and eSIM packages. Costs are the supplier's; selling
- * prices come from Pricing (tier markups and overrides).
+ * prices come from Pricing (markups, overrides and level discounts).
  */
 
 /** The brief override list every catalogue row carries. */
 export interface RowOverride {
   id: number
-  tier: Tier | null
   markup_type: MarkupType
   markup_value: string
   is_active: boolean
@@ -500,7 +499,6 @@ export function presetService(input: {
     note: input.note ?? null,
     overrides: input.overrides.map((o) => ({
       id: o.id,
-      tier: o.tier,
       is_active: o.is_active,
     })),
   }

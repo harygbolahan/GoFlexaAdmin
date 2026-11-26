@@ -18,10 +18,26 @@ export interface PublicConfig {
     max_attachments?: number
     max_attachment_mb?: number
   }
+  /** Spend levels, lowest first (amounts are USD decimal strings). */
+  levels?: { list?: ConfiguredLevel[] }
   [group: string]: unknown
 }
 
+/** One spend level as configured in Settings → Levels. */
+export interface ConfiguredLevel {
+  key: string
+  name: string
+  min_spend: string
+  discount_pct: string
+  benefits: string[]
+}
+
 let pending: Promise<PublicConfig> | null = null
+
+/** Forget the cached config, so the next read sees settings that just changed. */
+export function resetPublicConfig() {
+  pending = null
+}
 
 /** Fetched once per page load; a failed fetch is retried on the next call. */
 export function loadPublicConfig(): Promise<PublicConfig> {
@@ -30,6 +46,22 @@ export function loadPublicConfig(): Promise<PublicConfig> {
     throw err
   })
   return pending
+}
+
+/**
+ * The configured levels, lowest first. Empty until the config loads, so
+ * callers show the raw key rather than nothing.
+ */
+export function useLevels(): ConfiguredLevel[] {
+  return usePublicConfig()?.levels?.list ?? []
+}
+
+/** The admin-set name of a level key; unknown keys (older orders) show as written. */
+export function levelName(levels: ConfiguredLevel[], key: string): string {
+  return (
+    levels.find((l) => l.key === key)?.name ??
+    key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
+  )
 }
 
 /** null until loaded (or if the server can't be reached). */

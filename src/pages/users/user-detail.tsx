@@ -13,7 +13,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Layers,
   Loader2,
   LogOut,
   Mail,
@@ -34,7 +33,6 @@ import {
   Input,
   MenuItem,
   MenuSeparator,
-  Select,
   Switch,
 } from "@/components/ui/kit"
 import { Modal, useConfirm } from "@/components/ui/modal"
@@ -53,7 +51,6 @@ import { useToast } from "@/components/ui/toast"
 import { ApiError, errorMessage, fieldErrors } from "@/lib/api/client"
 import {
   adjustWallet,
-  changeTier,
   deleteUser,
   getUser,
   grantAdmin,
@@ -68,13 +65,10 @@ import {
   setPassword,
   signOutUser,
   suspendUser,
-  TIER_LABEL,
-  TIERS,
   unsuspendUser,
   updateUser,
   type AdminUserDetail,
   type UserPatch,
-  type UserTier,
 } from "@/lib/api/users"
 import { DeveloperTokensCard } from "@/pages/users/developer-tokens"
 import { NotFoundPage } from "@/pages/errors"
@@ -147,7 +141,6 @@ export function UserDetailLayout() {
 /** Dialogs a link can open with ?do=. */
 export const OPENABLE = [
   "edit",
-  "tier",
   "suspend",
   "adjust",
   "password",
@@ -155,7 +148,6 @@ export const OPENABLE = [
 
 type DialogName =
   | "edit"
-  | "tier"
   | "suspend"
   | "adjust"
   | "delete"
@@ -288,7 +280,6 @@ function UserDetail({
     )
 
   const hasMenu =
-    perms.changeTier ||
     perms.resetTwoFactor ||
     perms.manageAccess ||
     perms.manageAdmin ||
@@ -332,14 +323,6 @@ function UserDetail({
         onClick: () => setDialog("adjust"),
       })
     }
-  }
-  if (perms.changeTier) {
-    desktopActions.push({
-      key: "tier",
-      label: "Change tier",
-      icon: Layers,
-      onClick: () => setDialog("tier"),
-    })
   }
   if (perms.resetTwoFactor) {
     desktopActions.push({
@@ -439,7 +422,7 @@ function UserDetail({
               status={user.status}
               tone={suspended ? "danger" : "success"}
             />
-            <Badge tone="brand">{TIER_LABEL[user.tier]}</Badge>
+            <Badge tone="brand">{user.level.name}</Badge>
             {role !== "user" && <Badge tone="info">{ROLE_LABEL[role]}</Badge>}
             {deleted && <Badge tone="danger">Deleted</Badge>}
           </span>
@@ -474,11 +457,6 @@ function UserDetail({
                 triggerClassName="inline-flex size-9 items-center justify-center rounded-md border bg-background shadow-xs outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                 trigger={<MoreHorizontal className="size-4" />}
               >
-                {perms.changeTier && (
-                  <MenuItem icon={Layers} onClick={() => setDialog("tier")}>
-                    Change tier
-                  </MenuItem>
-                )}
                 {perms.resetTwoFactor && (
                   <MenuItem
                     icon={ShieldOff}
@@ -637,14 +615,6 @@ function UserDetail({
           onSaved={reload}
         />
       )}
-      {perms.changeTier && (
-        <TierDialog
-          open={dialog === "tier"}
-          onOpenChange={close}
-          user={user}
-          onSaved={reload}
-        />
-      )}
       <ReasonDialog
         open={dialog === "suspend"}
         onOpenChange={close}
@@ -770,7 +740,15 @@ export function UserOverviewPage() {
               ],
               ["Phone", user.phone ?? "Not provided"],
               ["Role", ROLE_LABEL[role]],
-              ["Tier", TIER_LABEL[user.tier]],
+              [
+                "Level",
+                `${user.level.name} (${Number(user.level.discount_pct)}% off)`,
+              ],
+              ["Total spent", usd(Number(user.total_spent.amount))],
+              [
+                "Developer API",
+                user.api_enabled ? "Access granted" : "No access",
+              ],
               ["Joined", fullDateTime(user.created_at)],
               [
                 "Last updated",
@@ -953,7 +931,7 @@ function EditUserDialog({ open, onOpenChange, user, onSaved }: DialogProps) {
       open={open}
       onOpenChange={onOpenChange}
       title="Edit user"
-      description="Tier, status, password and admin access have their own actions."
+      description="Status, password and admin access have their own actions. The level follows their spending."
       icon={Pencil}
       locked={busy}
       footer={
@@ -1231,76 +1209,6 @@ function ToggleRow({
       </div>
       <Switch label={label} checked={checked} onCheckedChange={onChange} />
     </div>
-  )
-}
-
-function TierDialog({ open, onOpenChange, user, onSaved }: DialogProps) {
-  const toast = useToast()
-  const [tier, setTier] = React.useState<UserTier>(user.tier)
-  const [busy, setBusy] = React.useState(false)
-  const [wasOpen, setWasOpen] = React.useState(open)
-  if (open !== wasOpen) {
-    setWasOpen(open)
-    if (open) setTier(user.tier)
-  }
-
-  const save = async () => {
-    setBusy(true)
-    try {
-      await changeTier(user.id, tier)
-      toast.success(
-        "Tier changed",
-        `${displayName(user)} is now ${TIER_LABEL[tier]}.`
-      )
-      onSaved()
-      onOpenChange(false)
-    } catch (err) {
-      toast.error("Couldn't change the tier", errorMessage(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Change tier"
-      description="Tier decides which markup applies to their purchases. No charge is made."
-      icon={Layers}
-      size="sm"
-      locked={busy}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button disabled={busy || tier === user.tier} onClick={save}>
-            {busy && <Loader2 className="animate-spin" />}
-            Change tier
-          </Button>
-        </>
-      }
-    >
-      <div className="pb-2">
-        <Field label="Tier">
-          <Select
-            value={tier}
-            onChange={(e) => setTier(e.target.value as UserTier)}
-          >
-            {TIERS.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-    </Modal>
   )
 }
 

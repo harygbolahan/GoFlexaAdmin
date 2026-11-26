@@ -2,43 +2,47 @@ import { api, apiPage, apiWithMeta } from "./client"
 import type { OrderVertical } from "./orders"
 
 /**
- * Pricing (admin-only): tier markups and margins live in the `pricing`
+ * Pricing (admin-only): markups and margins live in the `pricing`
  * settings group (lib/api/settings.ts), per-service overrides in
- * /admin/price-overrides, exchange rates in /admin/fx-rates.
+ * /admin/price-overrides, exchange rates in /admin/fx-rates. Level
+ * discounts live in the `levels` settings group.
  */
 
-export type Tier = "end_user" | "reseller" | "api_user"
 export type MarkupType = "percent" | "flat"
 
-/** pricing.markup_{vertical}_{tier}. Value is a decimal string; flat is USD. */
+/** pricing.markup_{vertical}. Value is a decimal string; flat is USD. */
 export interface Markup {
   type: MarkupType
   value: string
 }
 
-export const markupKey = (vertical: OrderVertical, tier: Tier) =>
-  `pricing.markup_${vertical}_${tier}`
+export const markupKey = (vertical: OrderVertical) =>
+  `pricing.markup_${vertical}`
 
 /* ------------------------------ Price preview ------------------------------ */
 
 /**
  * The same rule as the backend's PriceCalculator, for previews only (the
  * server always prices for real):
- *   marked  = cost × (1 + v/100)  or  cost + v
- *   minimum = cost + max(cost × pct/100, flat)
- *   price   = max(marked, minimum) rounded half-up to cents; if rounding
- *             drops it under the minimum, the minimum rounded up instead.
- * Works in integer ten-thousandths of a dollar so cents round like the
- * backend's decimals do.
+ *   marked     = cost × (1 + v/100)  or  cost + v
+ *   discounted = marked × (1 − level discount/100)
+ *   minimum    = cost + max(cost × pct/100, flat)
+ *   price      = max(discounted, minimum) rounded half-up to cents; if
+ *                rounding drops it under the minimum, the minimum rounded
+ *                up instead.
+ * So a discount never sells below cost plus the minimum margin.
  */
 export function previewPrice(
   costUsd: number,
   markup: { type: MarkupType; value: number },
   minPct: number,
-  minFlat: number
+  minFlat: number,
+  discountPct = 0
 ): { price: number; minApplied: boolean } | null {
   if (
-    ![costUsd, markup.value, minPct, minFlat].every(Number.isFinite) ||
+    ![costUsd, markup.value, minPct, minFlat, discountPct].every(
+      Number.isFinite
+    ) ||
     costUsd <= 0
   )
     return null
@@ -46,9 +50,10 @@ export function previewPrice(
     markup.type === "percent"
       ? costUsd * (1 + markup.value / 100)
       : costUsd + markup.value
+  const discounted = marked * (1 - discountPct / 100)
   const minimum = costUsd + Math.max((costUsd * minPct) / 100, minFlat)
-  const minApplied = minimum > marked + 1e-12
-  const raw = Math.max(marked, minimum)
+  const minApplied = minimum > discounted + 1e-12
+  const raw = Math.max(discounted, minimum)
   // Nudge by a tiny epsilon so 2.675 (stored as 2.67499…) rounds up like a decimal would.
   let price = Math.round((raw + 1e-9) * 100) / 100
   if (price + 1e-9 < minimum) price = Math.ceil((minimum - 1e-9) * 100) / 100
@@ -79,15 +84,13 @@ export interface PricedService {
 }
 
 export interface PickerService extends PricedService {
-  overrides: { id: number; tier: Tier | null; is_active: boolean }[]
+  overrides: { id: number; is_active: boolean }[]
 }
 
 export interface PriceOverride {
   id: number
   vertical: OrderVertical
   service_key: string
-  /** null = every tier. */
-  tier: Tier | null
   markup_type: MarkupType
   markup_value: string
   is_active: boolean
@@ -101,8 +104,6 @@ export interface OverrideFilters {
   vertical?: OrderVertical
   /** Exact service key: the overrides of one catalogue item. */
   service_key?: string
-  /** "all" = only the every-tier overrides. */
-  tier?: Tier | "all"
   is_active?: boolean
   page?: number
   per_page?: number
@@ -116,7 +117,6 @@ export const listPriceOverrides = (
     query: {
       vertical: filters.vertical,
       service_key: filters.service_key,
-      tier: filters.tier,
       is_active:
         filters.is_active === undefined ? undefined : filters.is_active ? 1 : 0,
       page: filters.page,
@@ -128,7 +128,6 @@ export const listPriceOverrides = (
 export interface OverrideInput {
   vertical: OrderVertical
   service_key: string
-  tier: Tier | null
   markup_type: MarkupType
   markup_value: string
   is_active: boolean

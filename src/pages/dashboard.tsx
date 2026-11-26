@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   UserPlus,
   Users,
+  Wallet,
 } from "lucide-react"
 import { useAuth } from "@/auth/auth"
 import { Button } from "@/components/ui/button"
@@ -272,6 +273,16 @@ function StatCards({ data }: { data: Dashboard }) {
       icon: DollarSign,
     })
   }
+  // Admins only: the API leaves customer_balances out for other staff.
+  if (data.customer_balances) {
+    const { total, funded_wallets } = data.customer_balances
+    stats.push({
+      label: "Total user balance",
+      value: usd(Number(total.amount)),
+      note: `Held across ${num(funded_wallets)} funded wallet${funded_wallets === 1 ? "" : "s"}`,
+      icon: Wallet,
+    })
+  }
   stats.push(
     {
       label: "Total orders",
@@ -291,7 +302,8 @@ function StatCards({ data }: { data: Dashboard }) {
     <div
       className={cn(
         "grid grid-cols-2 gap-3 sm:gap-4",
-        stats.length > 2 && "xl:grid-cols-4"
+        stats.length > 2 &&
+          (stats.length > 4 ? "xl:grid-cols-5" : "xl:grid-cols-4")
       )}
     >
       {stats.map((s) => (

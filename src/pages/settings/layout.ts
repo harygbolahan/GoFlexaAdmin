@@ -95,12 +95,6 @@ const REFERRAL_REWARD: FieldEditor = {
   ],
 }
 
-const BENEFITS: FieldEditor = {
-  kind: "lines",
-  addLabel: "Add a benefit",
-  placeholder: "e.g. Lower prices on every service",
-}
-
 const BACHS_CURRENCIES: FieldEditor = {
   kind: "choices",
   options: [
@@ -433,54 +427,51 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
     ],
   },
   {
-    slug: "tiers",
-    label: "Tiers",
+    slug: "levels",
+    label: "Levels",
     description:
-      "Tier names, benefits and paid-upgrade prices charged from the wallet.",
+      "Spend levels: customers move up on their own as their total spending passes each threshold, and each level takes a percentage off every price.",
     icon: Layers,
     sections: [
       {
-        title: "Upgrades",
-        fields: [
-          { key: "tiers.upgrade_enabled", label: "Upgrades enabled" },
-          {
-            key: "tiers.upgrade_price_reseller",
-            label: "Reseller upgrade price",
-            unit: "USD",
-          },
-          {
-            key: "tiers.upgrade_price_api_user",
-            label: "API user upgrade price",
-            unit: "USD",
-            hint: "Leave empty: API access is requested, not bought (Developer API settings).",
-          },
-        ],
-      },
-      {
-        title: "Names",
-        fields: [
-          { key: "tiers.name_end_user", label: "End user name" },
-          { key: "tiers.name_reseller", label: "Reseller name" },
-          { key: "tiers.name_api_user", label: "API user name" },
-        ],
-      },
-      {
-        title: "Benefits",
+        title: "Levels",
         fields: [
           {
-            key: "tiers.benefits_end_user",
-            label: "End user benefits",
-            editor: BENEFITS,
-          },
-          {
-            key: "tiers.benefits_reseller",
-            label: "Reseller benefits",
-            editor: BENEFITS,
-          },
-          {
-            key: "tiers.benefits_api_user",
-            label: "API user benefits",
-            editor: BENEFITS,
+            key: "levels.list",
+            label: "Levels, lowest first",
+            hint: "Minimum spend is in USD, net of refunds. The first level must start at 0, and each one needs more spending than the one before. Discount is a percentage off the marked-up price; it never takes a sale below cost plus the minimum margin (Pricing).",
+            editor: {
+              kind: "records",
+              itemLabel: "Level",
+              addLabel: "Add a level",
+              slug: { from: "name", to: "key", max: 20 },
+              columns: [
+                { name: "name", label: "Name", placeholder: "Rising" },
+                {
+                  name: "key",
+                  label: "Key (letters, digits, _)",
+                  placeholder: "rising",
+                  case: "lower",
+                },
+                {
+                  name: "min_spend",
+                  label: "Minimum spend (USD)",
+                  placeholder: "25",
+                },
+                {
+                  name: "discount_pct",
+                  label: "Discount (%)",
+                  placeholder: "1",
+                },
+                {
+                  name: "benefits",
+                  label: "Benefits, one per line",
+                  placeholder: "1% off every service",
+                  lines: true,
+                  wide: true,
+                },
+              ],
+            },
           },
         ],
       },
@@ -522,6 +513,29 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Keep catalogue pages ready for",
             hint: "Customers browse ready-made pages instead of re-reading and re-pricing the catalogue each time. Syncs, price changes and hiding a service refresh them at once; this is the longest they are kept. 0 turns it off.",
             unit: "sec",
+          },
+        ],
+      },
+      {
+        title: "Popular first",
+        description:
+          "What customers see at the top of the country and service pickers, under a Popular heading, in the order you set. Everything else follows A to Z.",
+        fields: [
+          {
+            key: "numbers.popular_countries",
+            label: "Popular countries",
+            hint: "Two-letter country codes, e.g. US, GB, CA, NG, IN. Their flags show in the picker. Leave empty to list every country A to Z.",
+            editor: { kind: "tags", placeholder: "e.g. NG", upper: true },
+          },
+          {
+            key: "numbers.popular_services",
+            label: "Popular services",
+            hint: "Service names as customers see them, e.g. WhatsApp, Telegram. Not case sensitive. Leave empty to list every service A to Z.",
+            editor: {
+              kind: "lines",
+              placeholder: "e.g. WhatsApp",
+              addLabel: "Add a service",
+            },
           },
         ],
       },
@@ -1101,19 +1115,6 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "API enabled",
             confirmOff:
               "Every developer token stops working until it is turned back on.",
-          },
-          {
-            key: "devapi.allowed_tiers",
-            label: "Allowed tiers",
-            hint: "Which kinds of customer may create and use developer tokens.",
-            editor: {
-              kind: "choices",
-              options: [
-                { value: "end_user", label: "End users" },
-                { value: "reseller", label: "Resellers" },
-                { value: "api_user", label: "API users" },
-              ],
-            },
           },
           {
             key: "devapi.rate_per_minute",

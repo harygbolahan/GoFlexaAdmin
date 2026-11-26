@@ -133,11 +133,7 @@ export function ApiAccessPage() {
           <CustomerCell user={r.user} userId={r.user_id} />
           <p className="text-xs text-muted-foreground">
             {num(r.user_orders ?? 0)} orders ·{" "}
-            {r.user_tier === "api_user"
-              ? "API user"
-              : r.user_tier === "reseller"
-                ? "Reseller"
-                : "End user"}
+            {r.user_level} · {usd(r.user_spent)} spent
           </p>
         </div>
       ),
@@ -229,7 +225,7 @@ export function ApiAccessPage() {
     <div className="space-y-6">
       <PageHeader
         title="API access requests"
-        description="Customers who asked to use the developer API after funding their wallet to the minimum. Approve to move them to the API tier, or decline with a reason; they are told either way."
+        description="Customers who asked to use the developer API after funding their wallet to the minimum. Approve to give them API access, or decline with a reason; they are told either way."
       />
       <ApiAccessStatCards />
       {error ? (
@@ -529,9 +525,8 @@ function DecisionDialog({
 
         {revoking ? (
           <Notice tone="warning" title="This takes API access away">
-            They go back to their previous plan
-            {r.from_tier ? ` (${r.from_tier.replace("_", " ")})` : ""}, every
-            token they made stops working at once, and they can ask again.
+            Every token they made stops working at once, and they can ask
+            again. Their level and discount are not affected.
           </Notice>
         ) : (
           <div
@@ -544,7 +539,7 @@ function DecisionDialog({
                 {
                   value: "approve",
                   label: "Approve",
-                  hint: "Moves them to the API tier. They can create tokens.",
+                  hint: "Gives them API access. They can create tokens.",
                   icon: CheckCircle2,
                 },
                 {

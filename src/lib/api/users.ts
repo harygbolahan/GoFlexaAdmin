@@ -6,7 +6,6 @@ import type { ApiMoney, AuditEntry } from "./dashboard"
  * backend's UserPolicy; see `permissions()` below.
  */
 
-export type UserTier = "end_user" | "reseller" | "api_user"
 export type UserStatus = "active" | "suspended"
 export type UserRole = "admin" | "assistant" | "user"
 
@@ -19,7 +18,12 @@ export interface AdminUser {
   email: string
   email_verified: boolean
   phone: string | null
-  tier: UserTier
+  /** Worked out from total_spent; never set by hand. */
+  level: { key: string; name: string; discount_pct: string }
+  /** Paid for orders, less refunds. */
+  total_spent: ApiMoney
+  /** Developer API access, from an approved request. */
+  api_enabled: boolean
   status: UserStatus
   roles: { is_admin: boolean; is_assistant: boolean }
   two_factor_enabled: boolean
@@ -78,24 +82,14 @@ export const ROLE_LABEL: Record<UserRole, string> = {
   user: "Customer",
 }
 
-export const TIER_LABEL: Record<UserTier, string> = {
-  end_user: "End user",
-  reseller: "Reseller",
-  api_user: "API user",
-}
-
-export const TIERS = Object.entries(TIER_LABEL).map(([key, label]) => ({
-  key: key as UserTier,
-  label,
-}))
-
 /* --------------------------------- Lists ---------------------------------- */
 
 export type UserSort = "newest" | "oldest" | "last_login" | "balance"
 
 export interface UserFilters {
   q?: string
-  tier?: UserTier
+  /** A level key from Settings → Levels. */
+  level?: string
   status?: UserStatus
   role?: UserRole
   trashed?: "with" | "only"
@@ -163,9 +157,6 @@ export const suspendUser = (id: number, reason: string | null) =>
 
 export const unsuspendUser = (id: number) =>
   api<AdminUser>(`${user(id)}/unsuspend`, { method: "POST" })
-
-export const changeTier = (id: number, tier: UserTier) =>
-  api<AdminUser>(`${user(id)}/tier`, { method: "POST", body: { tier } })
 
 export const resetTwoFactor = (id: number) =>
   api<AdminUser>(`${user(id)}/reset-2fa`, { method: "POST" })
@@ -352,7 +343,6 @@ export function permissions(
   return {
     self,
     edit: admin,
-    changeTier: admin,
     suspend:
       !self && targetRole !== "admin" && (admin || targetRole === "user"),
     unsuspend: admin && !self,

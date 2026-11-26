@@ -2,7 +2,7 @@ import type { FxRate, MarkupType } from "@/lib/api/pricing"
 import { usd, usd4 } from "@/lib/format"
 
 export const PRICING_SUBNAV = [
-  { to: "/pricing/markups", label: "Tier markups" },
+  { to: "/pricing/markups", label: "Markups" },
   { to: "/pricing/overrides", label: "Service overrides" },
   { to: "/pricing/fx-rates", label: "FX rates" },
 ]

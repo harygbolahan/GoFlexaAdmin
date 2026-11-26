@@ -6,8 +6,8 @@ import type { OrderUserSummary } from "./orders"
 /**
  * Requests for developer API access (/admin/api-access, admins only). A
  * customer with the minimum wallet balance asks; approving moves them to
- * the API tier, rejecting needs a message, and approved access can later
- * be revoked (tier restored, tokens revoked). Each decision notifies the
+ * API access, rejecting needs a message, and approved access can later
+ * be revoked (tokens revoked). Each decision notifies the
  * customer with the message; the note stays with staff.
  */
 
@@ -26,7 +26,9 @@ export interface ApiAccessRequest {
   status: ApiAccessStatus
   user_id: number
   user: OrderUserSummary
-  user_tier: "end_user" | "reseller" | "api_user"
+  /** The customer's spend level name, and what they have spent. */
+  user_level: string
+  user_spent: ApiMoney
   /** Their wallet balance now. */
   user_balance?: ApiMoney
   user_orders?: number
@@ -36,8 +38,6 @@ export interface ApiAccessRequest {
   /** What they held when they asked, and the minimum that applied then. */
   balance_at_request: ApiMoney
   min_balance: ApiMoney
-  /** The tier restored on revoke. */
-  from_tier: string | null
   /** Staff only. */
   admin_note: string | null
   /** Shown to the customer. */

@@ -79,7 +79,8 @@ export interface AdminOrder {
   refunded_at: string | null
   created_at: string
   provider: { id: number; slug: string; label: string; is_enabled: boolean }
-  tier_at_purchase: "end_user" | "reseller" | "api_user"
+  /** The buyer's level key then. Orders from before levels carry the old tier. */
+  tier_at_purchase: string
   service_key: string
   input: Record<string, unknown> | null
   can_see_money: boolean
@@ -101,7 +102,11 @@ export interface AdminOrder {
 export interface PricingBreakdown {
   vertical?: string
   service_key?: string
-  tier?: string
+  /** The buyer's level key; absent on orders from before levels. */
+  level?: string | null
+  discount_pct?: string
+  /** The price before the level discount. */
+  base_price?: string
   cost?: string
   cost_currency?: string
   fx_rate?: string | null

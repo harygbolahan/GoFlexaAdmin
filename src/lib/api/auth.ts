@@ -8,7 +8,9 @@ export interface ApiUser {
   email: string
   email_verified: boolean
   phone: string | null
-  tier: string
+  level: { key: string; name: string; discount_pct: string }
+  total_spent: { amount: string; currency: string }
+  api_enabled: boolean
   status: string
   roles: { is_admin: boolean; is_assistant: boolean }
   two_factor_enabled: boolean

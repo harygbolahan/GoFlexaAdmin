@@ -25,6 +25,7 @@ import { useConfirm } from "@/components/ui/modal"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import { ApiError, errorMessage } from "@/lib/api/client"
+import { resetPublicConfig } from "@/lib/api/config"
 import {
   BRAND_ASSET_ACCEPT,
   BRAND_ASSET_MAX_KB,
@@ -171,7 +172,7 @@ export function SettingsIndexPage() {
               Pricing and FX
             </h2>
             <p className="mt-1 text-[13px] text-muted-foreground">
-              Tier markups, minimum margins, per-service overrides and exchange
+              Markups, minimum margins, per-service overrides and exchange
               rates have their own pages.
             </p>
             <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-medium text-primary">
@@ -544,6 +545,8 @@ function GroupForm({
         payload
       )
       applyServer(next, dirtyKeys)
+      // Other pages read public settings (level names, for one) from a cached copy.
+      resetPublicConfig()
       toast.success(
         "Settings saved",
         changed.length

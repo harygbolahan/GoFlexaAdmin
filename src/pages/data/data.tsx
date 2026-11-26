@@ -32,7 +32,7 @@ import { EnabledBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
 import {
   OverrideDialog,
-  tierPrice,
+  servicePrice,
   usePricingRules,
 } from "@/components/pricing/override-dialog"
 import { OverrideCell, overridesLink } from "@/components/pricing/override-cell"
@@ -358,24 +358,24 @@ export function DataPlansPage() {
     }
   }
 
-  const endUserPrice = (p: DataPlan) => {
+  /** The price before any level discount, with this item's override if it has one. */
+  const basePrice = (p: DataPlan) => {
     if (!rules || !p.cost_usd) return null
     const own =
-      p.overrides.find((o) => o.is_active && o.tier === "end_user") ??
-      p.overrides.find((o) => o.is_active && o.tier === null)
+      p.overrides.find((o) => o.is_active)
     const r = own
       ? {
           ...rules,
           markups: {
             ...rules.markups,
-            "pricing.markup_data_end_user": {
+            "pricing.markup_data": {
               type: own.markup_type,
               value: own.markup_value,
             },
           },
         }
       : rules
-    return tierPrice(r, "data", "end_user", Number(p.cost_usd))
+    return servicePrice(r, "data", Number(p.cost_usd))
   }
 
   const columns: Column<DataPlan>[] = [
@@ -433,10 +433,10 @@ export function DataPlansPage() {
     },
     {
       id: "price",
-      header: "Price",
+      header: "Base price",
       align: "right",
       cell: (p) => {
-        const price = endUserPrice(p)
+        const price = basePrice(p)
         return price === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (

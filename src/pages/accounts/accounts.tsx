@@ -31,7 +31,7 @@ import { DetailList, Notice, PageHeader, SubNav } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
 import {
   OverrideDialog,
-  tierPrice,
+  servicePrice,
   usePricingRules,
 } from "@/components/pricing/override-dialog"
 import { OverrideCell, overridesLink } from "@/components/pricing/override-cell"
@@ -451,24 +451,24 @@ export function ListingsPage() {
     }
   }
 
-  const endUserPrice = (l: AccountListing) => {
+  /** The price before any level discount, with this item's override if it has one. */
+  const basePrice = (l: AccountListing) => {
     if (!rules) return null
     const own =
-      l.overrides.find((o) => o.is_active && o.tier === "end_user") ??
-      l.overrides.find((o) => o.is_active && o.tier === null)
+      l.overrides.find((o) => o.is_active)
     const r = own
       ? {
           ...rules,
           markups: {
             ...rules.markups,
-            "pricing.markup_logs_end_user": {
+            "pricing.markup_logs": {
               type: own.markup_type,
               value: own.markup_value,
             },
           },
         }
       : rules
-    return tierPrice(r, "logs", "end_user", Number(l.cost_usd.amount))
+    return servicePrice(r, "logs", Number(l.cost_usd.amount))
   }
 
   const columns: Column<AccountListing>[] = [
@@ -529,10 +529,10 @@ export function ListingsPage() {
     },
     {
       id: "price",
-      header: "Price",
+      header: "Base price",
       align: "right",
       cell: (l) => {
-        const price = endUserPrice(l)
+        const price = basePrice(l)
         return price === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
@@ -733,7 +733,7 @@ export function ListingsPage() {
         <p className="text-sm text-muted-foreground">
           {hiddenNew
             ? "New listings from a sync arrive hidden until you show them."
-            : "New listings from a sync go on sale straight away at the tier markup."}{" "}
+            : "New listings from a sync go on sale straight away at the standard markup."}{" "}
           <Link
             to="/settings/accounts"
             className="font-medium text-primary hover:underline"

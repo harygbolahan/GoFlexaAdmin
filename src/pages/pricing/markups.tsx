@@ -21,7 +21,6 @@ import {
   type FxRate,
   type Markup,
   type MarkupType,
-  type Tier,
 } from "@/lib/api/pricing"
 import {
   getSettingsGroup,
@@ -29,7 +28,8 @@ import {
   type Setting,
   type SettingValue,
 } from "@/lib/api/settings"
-import { TIERS, VERTICALS } from "@/data/common"
+import { VERTICALS } from "@/data/common"
+import { useLevels } from "@/lib/api/config"
 import { fullDateTime, timeAgo, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
@@ -46,9 +46,7 @@ const MIN_PCT = "pricing.min_margin_pct"
 const MIN_FLAT = "pricing.min_margin_flat"
 const TTL = "pricing.quote_ttl_seconds"
 
-const MARKUP_KEYS = VERTICALS.flatMap((v) =>
-  TIERS.map((t) => markupKey(v.key, t.key as Tier))
-)
+const MARKUP_KEYS = VERTICALS.map((v) => markupKey(v.key))
 
 /** Every editable value as text, keyed by full setting key. Markups are {type, value}. */
 type Draft = Record<string, Markup | string>
@@ -88,7 +86,7 @@ function changedText(s: Setting | undefined): string {
   return `Changed ${timeAgo(s.updated_at)}${s.updated_by_name ? ` by ${s.updated_by_name}` : ""}`
 }
 
-/** Puts 422 messages ("markup_numbers_end_user.value": [...]) under their setting. */
+/** Puts 422 messages ("markup_numbers.value": [...]) under their setting. */
 function errorsByKey(err: ApiError): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [path, messages] of Object.entries(err.errors)) {
@@ -100,7 +98,8 @@ function errorsByKey(err: ApiError): Record<string, string> {
 }
 
 export function MarkupsPage() {
-  usePageTitle("Tier markups")
+  usePageTitle("Markups")
+  const levels = useLevels()
   const toast = useToast()
   const confirm = useConfirm()
 
@@ -164,15 +163,20 @@ export function MarkupsPage() {
   const minPct = Number(draft[MIN_PCT])
   const minFlat = Number(draft[MIN_FLAT])
 
-  const preview = (m: Markup) =>
+  const preview = (m: Markup, discountPct = 0) =>
     costUsd === null || m.value.trim() === ""
       ? null
       : previewPrice(
           costUsd,
           { type: m.type, value: Number(m.value) },
           minPct,
-          minFlat
+          minFlat,
+          discountPct
         )
+
+  /** The lowest and the highest level, so the table shows the range customers pay. */
+  const previewLevels =
+    levels.length > 1 ? [levels[0], levels[levels.length - 1]] : levels.slice(0, 1)
 
   /* -------------------------------- Save --------------------------------- */
 
@@ -299,7 +303,7 @@ export function MarkupsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Pricing"
-        description="Selling price is the supplier's cost in USD plus a markup, set per service and customer tier."
+        description="The selling price is the supplier's cost in USD plus a markup. A customer's level discount then comes off that price."
         meta={
           dirty ? (
             <Badge tone="warning" dot>
@@ -332,24 +336,20 @@ export function MarkupsPage() {
       {allPlaceholder && (
         <Notice tone="warning" title="These markups are placeholders">
           Every markup is still the starting default (
-          {TIERS.map((t, i) => {
-            const m = defaults[markupKey("numbers", t.key as Tier)] as
-              Markup | undefined
-            return (
-              <React.Fragment key={t.key}>
-                {i > 0 && ", "}
-                {t.label} {m ? markupText(m.type, m.value) : "?"}
-              </React.Fragment>
-            )
-          })}
+          {(defaults[markupKey("numbers")] as Markup | undefined)
+            ? markupText(
+                (defaults[markupKey("numbers")] as Markup).type,
+                (defaults[markupKey("numbers")] as Markup).value
+              )
+            : "?"}
           ). Set real ones before taking orders.
         </Notice>
       )}
 
       <Card className="overflow-hidden">
         <CardHeader
-          title="Markup by tier"
-          description="Percent adds a share of the cost; flat adds a fixed USD amount. A service override takes priority over its tier markup."
+          title="Markup by service"
+          description="Percent adds a share of the cost; flat adds a fixed USD amount. A per-service override takes priority over this markup. Level discounts are set in Settings → Levels."
           action={
             <Button
               variant="outline"
@@ -394,92 +394,108 @@ export function MarkupsPage() {
           </span>
         </div>
         <div className="scrollbar-thin overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr>
                 <th scope="col" className="px-5 py-2.5 text-left font-medium">
                   Service
                 </th>
-                {TIERS.map((t) => (
+                <th scope="col" className="px-3 py-2.5 text-left font-medium">
+                  Markup
+                </th>
+                {previewLevels.map((l) => (
                   <th
-                    key={t.key}
+                    key={l.key}
                     scope="col"
                     className="px-3 py-2.5 text-left font-medium"
                   >
-                    {t.label}
+                    Price at {l.name}
+                    {Number(l.discount_pct) > 0 && ` (${Number(l.discount_pct)}% off)`}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y">
-              {VERTICALS.map((v) => (
-                <tr key={v.key}>
-                  <th scope="row" className="px-5 py-3 text-left font-medium">
-                    {v.label}
-                  </th>
-                  {TIERS.map((t) => {
-                    const key = markupKey(v.key, t.key as Tier)
-                    const cell = draft[key] as Markup | undefined
-                    if (!cell) return <td key={t.key} className="px-3 py-3" />
-                    const setting = byKey.get(key)
-                    const def = defaults[key] as Markup | undefined
-                    const err = errors[key]
-                    const result = preview(cell)
-                    const changed = !same(base[key], cell)
-                    return (
-                      <td
-                        key={t.key}
-                        className="px-3 py-3 align-top"
-                        title={`Default ${def ? markupText(def.type, def.value) : "?"}. ${changedText(setting)}.`}
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <Select
-                            aria-label={`${v.label} ${t.label} markup type`}
-                            value={cell.type}
-                            onChange={(e) =>
-                              setValue(key, {
-                                ...cell,
-                                type: e.target.value as MarkupType,
-                              })
-                            }
-                            className="h-9 w-[4.5rem] pr-7 pl-2"
-                          >
-                            <option value="percent">%</option>
-                            <option value="flat">$</option>
-                          </Select>
-                          <Input
-                            inputMode="decimal"
-                            aria-label={`${v.label} ${t.label} markup value`}
-                            aria-invalid={Boolean(err)}
-                            value={cell.value}
-                            onChange={(e) =>
-                              setValue(key, { ...cell, value: e.target.value })
-                            }
-                            className={cn(
-                              "h-9 w-20 text-right",
-                              changed && "border-warning"
-                            )}
-                          />
-                        </div>
-                        <p
-                          className={cn(
-                            "mt-1 text-[11px]",
-                            err ? "text-destructive" : "text-muted-foreground"
-                          )}
+              {VERTICALS.map((v) => {
+                const key = markupKey(v.key)
+                const cell = draft[key] as Markup | undefined
+                if (!cell)
+                  return (
+                    <tr key={v.key}>
+                      <th scope="row" className="px-5 py-3 text-left font-medium">
+                        {v.label}
+                      </th>
+                      <td className="px-3 py-3" colSpan={1 + previewLevels.length} />
+                    </tr>
+                  )
+                const setting = byKey.get(key)
+                const def = defaults[key] as Markup | undefined
+                const err = errors[key]
+                const changed = !same(base[key], cell)
+                return (
+                  <tr key={v.key}>
+                    <th scope="row" className="px-5 py-3 text-left font-medium">
+                      {v.label}
+                    </th>
+                    <td
+                      className="px-3 py-3 align-top"
+                      title={`Default ${def ? markupText(def.type, def.value) : "?"}. ${changedText(setting)}.`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Select
+                          aria-label={`${v.label} markup type`}
+                          value={cell.type}
+                          onChange={(e) =>
+                            setValue(key, {
+                              ...cell,
+                              type: e.target.value as MarkupType,
+                            })
+                          }
+                          className="h-9 w-[4.5rem] pr-7 pl-2"
                         >
-                          {err
-                            ? err
-                            : Number(cell.value) === 0 && isDecimal(cell.value)
-                              ? "Only the minimum margin applies"
-                              : result && costUsd !== null
-                                ? `${costText(costUsd)} → ${usd(result.price)}${result.minApplied ? " (minimum)" : ""}`
-                                : "—"}
+                          <option value="percent">%</option>
+                          <option value="flat">$</option>
+                        </Select>
+                        <Input
+                          inputMode="decimal"
+                          aria-label={`${v.label} markup value`}
+                          aria-invalid={Boolean(err)}
+                          value={cell.value}
+                          onChange={(e) =>
+                            setValue(key, { ...cell, value: e.target.value })
+                          }
+                          className={cn(
+                            "h-9 w-20 text-right",
+                            changed && "border-warning"
+                          )}
+                        />
+                      </div>
+                      {err && (
+                        <p className="mt-1 text-[11px] text-destructive">
+                          {err}
                         </p>
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
+                      )}
+                    </td>
+                    {previewLevels.map((l) => {
+                      const result = preview(cell, Number(l.discount_pct))
+                      return (
+                        <td key={l.key} className="px-3 py-3 align-top">
+                          <p className="text-[13px] tabular-nums">
+                            {result && costUsd !== null
+                              ? `${costText(costUsd)} → ${usd(result.price)}`
+                              : "—"}
+                          </p>
+                          {result?.minApplied && (
+                            <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              Held at the minimum margin
+                            </p>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
