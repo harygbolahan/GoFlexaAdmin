@@ -1,4 +1,4 @@
-import { api, apiPage, type Page } from "./client"
+import { api, apiPage, apiWithMeta, type Page } from "./client"
 import type { ApiMoney } from "./dashboard"
 
 /**
@@ -397,4 +397,23 @@ export function orderActions(
         ? null
         : "Only active or in-review orders can be marked complete.",
   }
+}
+
+export interface SupplierLookup {
+  outcome: string
+  reason: string | null
+  delivered: number
+  expected: number
+}
+
+/**
+ * Asks the supplier about an account order again, read-only: the answer is
+ * logged in the order's timeline with the delivered accounts blanked, and
+ * nothing about the order changes. Audited as account_order.supplier_lookup.
+ */
+export function lookupAtSupplier(uuid: string) {
+  return apiWithMeta<AdminOrderDetail, { lookup: SupplierLookup }>(
+    `/admin/accounts/orders/${uuid}/supplier-lookup`,
+    { method: "POST" }
+  )
 }

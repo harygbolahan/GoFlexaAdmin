@@ -1,6 +1,12 @@
 import * as React from "react"
 import { Link, useParams } from "react-router-dom"
-import { CheckCheck, Loader2, RefreshCw, RotateCcw } from "lucide-react"
+import {
+  CheckCheck,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
+  SearchCheck,
+} from "lucide-react"
 import { useAuth } from "@/auth/auth"
 import { ApproxLocal } from "@/components/approx-local"
 import { Button } from "@/components/ui/button"
@@ -24,6 +30,7 @@ import {
   amount,
   completeOrder,
   getOrder,
+  lookupAtSupplier,
   orderActions,
   orderNumber,
   recheckOrder,
@@ -126,6 +133,7 @@ function OrderDetail({
   const toast = useToast()
   const [dialog, setDialog] = React.useState<"refund" | "complete" | null>(null)
   const [rechecking, setRechecking] = React.useState(false)
+  const [looking, setLooking] = React.useState(false)
   const number = orderNumber(order.uuid)
   usePageTitle(`Order #${number}`)
 
@@ -149,6 +157,25 @@ function OrderDetail({
     }
   }
 
+  const lookup = async () => {
+    setLooking(true)
+    try {
+      const { data, meta } = await lookupAtSupplier(order.uuid)
+      onChange(data)
+      const found = meta.lookup
+      toast.success(
+        "Supplier answered",
+        found
+          ? `${humanize(found.outcome)} · ${found.delivered} of ${found.expected} accounts delivered. The call is in the timeline.`
+          : "The call is in the timeline."
+      )
+    } catch (err) {
+      toast.error("Couldn't look it up", errorMessage(err))
+    } finally {
+      setLooking(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -166,6 +193,18 @@ function OrderDetail({
             >
               Recheck with supplier
             </ActionButton>
+            {isAdmin &&
+              order.vertical === "logs" &&
+              order.provider_reference && (
+                <ActionButton
+                  blockedBy={null}
+                  onClick={lookup}
+                  busy={looking}
+                  icon={SearchCheck}
+                >
+                  Look up at supplier
+                </ActionButton>
+              )}
             {isAdmin && (
               <>
                 <ActionButton
