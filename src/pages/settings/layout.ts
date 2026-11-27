@@ -84,13 +84,13 @@ const REFERRAL_REWARD: FieldEditor = {
       value: "fixed",
       label: "Fixed",
       unit: "USD",
-      help: "A fixed USD amount credited to the referrer.",
+      help: "The same USD amount every time, whatever the first purchase costs.",
     },
     {
       value: "percent",
       label: "Percent",
       unit: "%",
-      help: "A percentage of the referee's first qualifying purchase.",
+      help: "A percent of the invited person's first purchase, e.g. 5% of a $20 order = $1.00.",
     },
   ],
 }
@@ -974,7 +974,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "referrals.enabled", label: "Referrals enabled" },
           {
             key: "referrals.reward",
-            label: "Sign-up reward",
+            label: "First-purchase reward",
             editor: REFERRAL_REWARD,
           },
           {
