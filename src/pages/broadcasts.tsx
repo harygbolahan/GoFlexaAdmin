@@ -55,7 +55,6 @@ export function BroadcastsPage() {
     "mail",
     "database",
   ])
-  const [popup, setPopup] = React.useState(true)
   const [level, setLevel] = React.useState("")
   const levels = useLevels()
   const [below, setBelow] = React.useState("")
@@ -128,7 +127,6 @@ export function BroadcastsPage() {
     action_text: actionText.trim() || null,
     action_url: actionUrl.trim() || null,
     channels,
-    popup,
     audience,
   })
 
@@ -178,10 +176,9 @@ export function BroadcastsPage() {
       description: (
         <>
           "{subject.trim()}" goes out by{" "}
-          {[
-            ...channels.map((c) => CHANNELS.find((x) => x.key === c)?.label),
-            ...(popup ? ["a popup on the dashboard"] : []),
-          ].join(", ")}
+          {channels
+            .map((c) => CHANNELS.find((x) => x.key === c)?.label)
+            .join(", ")}
           , in batches of a few at a time each minute. People who turned off
           "News and announcements" for a channel won't get it there. You can
           cancel while it is sending.
@@ -229,7 +226,7 @@ export function BroadcastsPage() {
   const ready =
     subject.trim() !== "" &&
     body.trim() !== "" &&
-    (channels.length > 0 || popup) &&
+    channels.length > 0 &&
     (preview?.count ?? 0) > 0
 
   return (
@@ -318,17 +315,6 @@ export function BroadcastsPage() {
                   </span>
                 </label>
               ))}
-              <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm">
-                <Checkbox
-                  label="Popup on dashboard"
-                  checked={popup}
-                  onCheckedChange={(on) => setPopup(on === true)}
-                />
-                <span className="font-medium">Popup</span>
-                <span className="text-xs text-muted-foreground">
-                  Shows when they open their dashboard, until they close it
-                </span>
-              </label>
               {errors.channels && (
                 <p className="text-xs text-destructive">{errors.channels}</p>
               )}
@@ -514,7 +500,6 @@ export function BroadcastsPage() {
                               : "neutral"
                         }
                       />
-                      {b.popup && <Badge tone="neutral">Popup</Badge>}
                       {b.channels.map((c) => (
                         <Badge key={c} tone="neutral">
                           {CHANNELS.find((x) => x.key === c)?.label ?? c}

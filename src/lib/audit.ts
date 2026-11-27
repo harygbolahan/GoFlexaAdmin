@@ -18,6 +18,12 @@ const PHRASES: Record<string, string> = {
   "provider.cache_cleared": "cleared a supplier's cache",
   "number_service.updated": "showed or hid a number service",
   "number_service.bulk_updated": "showed or hid several number services",
+  "popup.created": "added a popup",
+  "popup.updated": "changed a popup",
+  "popup.deleted": "deleted a popup",
+  "banner.created": "added a banner",
+  "banner.updated": "changed a banner",
+  "banner.deleted": "deleted a banner",
   "tutorial.created": "added a tutorial",
   "tutorial.updated": "changed a tutorial",
   "tutorial.deleted": "deleted a tutorial",
@@ -126,6 +132,10 @@ function link(entry: AuditEntry): string | undefined {
       return "/pricing/overrides"
     case "number_service":
       return "/numbers"
+    case "popup":
+      return "/announcements?tab=popups"
+    case "banner":
+      return "/banners"
     case "tutorial":
       return "/tutorials"
     case "broadcast":

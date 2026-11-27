@@ -57,8 +57,9 @@ import { ProfilePage } from "@/pages/profile"
 import { LabPage } from "@/pages/lab"
 import { LedgerPage } from "@/pages/deposits/ledger"
 import { ProfitPage } from "@/pages/reports/profit"
-import { BroadcastsPage } from "@/pages/broadcasts"
+import { AnnouncementsPage } from "@/pages/announcements"
 import { NumberCataloguePage } from "@/pages/numbers/catalogue"
+import { BannersPage } from "@/pages/banners"
 import { TutorialsPage } from "@/pages/tutorials"
 import { AirtimePage, VtuEndpointsPage } from "@/pages/data/airtime"
 
@@ -115,8 +116,9 @@ export function App() {
             <Route path="providers/:id" element={<ProviderDetailPage />} />
             <Route path="reports/profit" element={<ProfitPage />} />
             <Route path="api-access" element={<ApiAccessPage />} />
-            <Route path="announcements" element={<BroadcastsPage />} />
+            <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="numbers" element={<NumberCataloguePage />} />
+            <Route path="banners" element={<BannersPage />} />
             <Route path="tutorials" element={<TutorialsPage />} />
             <Route path="deposits/webhooks" element={<WebhooksPage />} />
 

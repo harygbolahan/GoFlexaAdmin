@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Banknote,
+  GalleryHorizontal,
   Code2,
   GraduationCap,
   Hash,
@@ -153,6 +154,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Settings",
         icon: Settings,
         match: ["/settings"],
+        adminOnly: true,
+      },
+      {
+        to: "/banners",
+        label: "Banners",
+        icon: GalleryHorizontal,
         adminOnly: true,
       },
       {

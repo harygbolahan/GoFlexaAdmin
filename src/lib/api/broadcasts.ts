@@ -37,8 +37,6 @@ export interface BroadcastDraft {
   action_text?: string | null
   action_url?: string | null
   channels: BroadcastChannel[]
-  /** Also pops up on their dashboard until they close it. */
-  popup?: boolean
   audience: Audience
 }
 
@@ -49,7 +47,6 @@ export interface Broadcast {
   action_text: string | null
   action_url: string | null
   channels: BroadcastChannel[]
-  popup: boolean
   audience: Audience
   status: "sending" | "sent" | "cancelled"
   recipients_count: number
