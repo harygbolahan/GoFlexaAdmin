@@ -39,6 +39,7 @@ import {
 } from "@/lib/api/settings"
 import { fullDateTime, timeAgo } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
+import { cn } from "@/lib/utils"
 import { NotFoundPage } from "@/pages/errors"
 import {
   GROUPS_ELSEWHERE,
@@ -922,6 +923,8 @@ function SettingRow({
             onChange={onChange}
             invalid={Boolean(error)}
             canUpload={Boolean(BRAND_ASSETS[s.key])}
+            // The email logo has light lettering, and email apps show no SVG.
+            emailLogo={BRAND_ASSETS[s.key] === "logo-dark"}
             uploading={uploading}
             onUpload={onUpload}
           />
@@ -1179,6 +1182,7 @@ function ImageInput({
   onChange,
   invalid,
   canUpload,
+  emailLogo,
   uploading,
   onUpload,
 }: {
@@ -1186,6 +1190,7 @@ function ImageInput({
   onChange: (v: string) => void
   invalid: boolean
   canUpload: boolean
+  emailLogo: boolean
   uploading: boolean
   onUpload: (file: File) => void
 }) {
@@ -1196,7 +1201,12 @@ function ImageInput({
 
   return (
     <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-      <span className="flex h-12 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted p-1.5">
+      <span
+        className={cn(
+          "flex h-12 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border p-1.5",
+          emailLogo ? "bg-[#17171A]" : "bg-muted"
+        )}
+      >
         {value && !broken ? (
           <img
             src={value}
@@ -1219,7 +1229,7 @@ function ImageInput({
           <input
             ref={fileRef}
             type="file"
-            accept={BRAND_ASSET_ACCEPT}
+            accept={emailLogo ? ".png,image/png" : BRAND_ASSET_ACCEPT}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0]

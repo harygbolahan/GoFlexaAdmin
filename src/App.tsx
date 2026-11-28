@@ -58,6 +58,7 @@ import { LabPage } from "@/pages/lab"
 import { LedgerPage } from "@/pages/deposits/ledger"
 import { ProfitPage } from "@/pages/reports/profit"
 import { AnnouncementsPage } from "@/pages/announcements"
+import { EmailTemplatesPage } from "@/pages/email-templates"
 import { NumberCataloguePage } from "@/pages/numbers/catalogue"
 import { BannersPage } from "@/pages/banners"
 import { TutorialsPage } from "@/pages/tutorials"
@@ -117,6 +118,7 @@ export function App() {
             <Route path="reports/profit" element={<ProfitPage />} />
             <Route path="api-access" element={<ApiAccessPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
+            <Route path="email-templates" element={<EmailTemplatesPage />} />
             <Route path="numbers" element={<NumberCataloguePage />} />
             <Route path="banners" element={<BannersPage />} />
             <Route path="tutorials" element={<TutorialsPage />} />

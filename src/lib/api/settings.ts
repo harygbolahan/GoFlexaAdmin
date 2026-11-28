@@ -67,8 +67,11 @@ export async function updateSettingsGroup(
 }
 
 /** Settings that take an uploaded file: POST /admin/settings/brand/{asset}. */
-export const BRAND_ASSETS: Record<string, "logo" | "favicon"> = {
+export type BrandAsset = "logo" | "logo-dark" | "favicon"
+
+export const BRAND_ASSETS: Record<string, BrandAsset> = {
   "brand.logo_url": "logo",
+  "brand.logo_dark_url": "logo-dark",
   "brand.favicon_url": "favicon",
 }
 
@@ -77,7 +80,7 @@ export const BRAND_ASSET_ACCEPT =
   ".png,.webp,.svg,image/png,image/webp,image/svg+xml"
 export const BRAND_ASSET_MAX_KB = 1024
 
-export function uploadBrandAsset(asset: "logo" | "favicon", file: File) {
+export function uploadBrandAsset(asset: BrandAsset, file: File) {
   const body = new FormData()
   body.append("file", file)
   return api<{ key: string; url: string }>(`/admin/settings/brand/${asset}`, {

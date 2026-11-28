@@ -5,6 +5,7 @@ import {
   Code2,
   GraduationCap,
   Hash,
+  Mail,
   Megaphone,
   TrendingUp,
   KeyRound,
@@ -160,6 +161,12 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/banners",
         label: "Banners",
         icon: GalleryHorizontal,
+        adminOnly: true,
+      },
+      {
+        to: "/email-templates",
+        label: "Email templates",
+        icon: Mail,
         adminOnly: true,
       },
       {

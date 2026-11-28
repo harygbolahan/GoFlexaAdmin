@@ -29,6 +29,7 @@ const PHRASES: Record<string, string> = {
   "tutorial.deleted": "deleted a tutorial",
   "broadcast.sent": "sent an announcement",
   "broadcast.cancelled": "stopped an announcement",
+  "mail.test_sent": "sent a test email",
   "order.refunded": "refunded an order",
   "order.completed_manually": "completed an order by hand",
   "account_credentials.viewed": "viewed an order's account credentials",
@@ -140,6 +141,8 @@ function link(entry: AuditEntry): string | undefined {
       return "/tutorials"
     case "broadcast":
       return "/announcements"
+    case "mail_template":
+      return "/email-templates"
     case "provider":
       return "/providers"
     case "smm_panel":

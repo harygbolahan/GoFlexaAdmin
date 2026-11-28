@@ -240,7 +240,7 @@ export function BroadcastsPage() {
         <Card className="lg:col-span-3">
           <CardHeader
             title="Message"
-            description="Plain text. A blank line starts a new paragraph."
+            description="A blank line starts a new paragraph. In email, **bold**, lists starting with “- ” and [link text](https://…) are formatted."
           />
           <div className="space-y-4 px-5 pb-5">
             <Field label="Subject" error={errors.subject}>

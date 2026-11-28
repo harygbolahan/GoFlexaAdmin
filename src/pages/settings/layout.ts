@@ -149,6 +149,11 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             hint: "Upload a PNG, WebP or SVG, or paste an https URL.",
           },
           {
+            key: "brand.logo_dark_url",
+            label: "Logo for dark backgrounds",
+            hint: "Shown at the top of every email. Upload a PNG with light lettering.",
+          },
+          {
             key: "brand.favicon_url",
             label: "Favicon",
             hint: "Browser tab icon. Upload a PNG, WebP or SVG, or paste an https URL.",
@@ -1178,7 +1183,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
   {
     slug: "mail",
     label: "Mail",
-    description: "SMTP credentials and sender identity for system emails.",
+    description: "SMTP credentials, sender identity, email links and the welcome email.",
     icon: Mail,
     sections: [
       {
@@ -1196,6 +1201,29 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
         fields: [
           { key: "mail.from_address", label: "From address" },
           { key: "mail.from_name", label: "From name" },
+        ],
+      },
+      {
+        title: "Links in emails",
+        description:
+          "Where the buttons in emails lead. Logo, colours and support links come from Brand settings.",
+        fields: [
+          {
+            key: "mail.app_url",
+            label: "User app address",
+            hint: "e.g. https://example.com. Empty uses the payment return address.",
+          },
+          {
+            key: "mail.admin_url",
+            label: "Admin console address",
+            hint: "Adds “Open in admin” to team alerts. Empty leaves the button out.",
+          },
+        ],
+      },
+      {
+        title: "Welcome",
+        fields: [
+          { key: "mail.send_welcome", label: "Email new customers a welcome" },
         ],
       },
       {
