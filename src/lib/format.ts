@@ -55,6 +55,44 @@ export const fullDateTime = (iso: string) =>
     second: "2-digit",
   })
 
+/*
+ * Reports count days in the business time zone (Settings → Business time), not
+ * the viewer's. A "YYYY-MM-DD" from the API is already a day in that zone.
+ */
+
+/** Today's date, "YYYY-MM-DD", in a time zone. */
+export function todayIn(timeZone: string, now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now)
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? ""
+  return `${part("year")}-${part("month")}-${part("day")}`
+}
+
+/** "2026-11-27" -> "Fri, Nov 27, 2026". */
+export const calendarDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  })
+
+/** "Nov 27, 10:31 PM" as the clock showed it in a time zone. */
+export const dateTimeIn = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  })
+
 const relativeFmt = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" })
 const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["second", 60],

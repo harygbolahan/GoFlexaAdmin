@@ -3,7 +3,8 @@ import { api, apiPage } from "./client"
 /**
  * The admin dashboard (GET /admin/dashboard). All staff get order and sign-up
  * counts and the Needs attention numbers; revenue, profit and the split by
- * service come back for admins only (`can_see_money`). Days are UTC.
+ * service come back for admins only (`can_see_money`). Days run midnight to
+ * midnight in the business time zone.
  */
 
 export type DashboardRange = "7d" | "30d" | "90d" | "all"
@@ -19,7 +20,7 @@ export interface Comparison<T> {
 }
 
 export interface SeriesPoint {
-  /** YYYY-MM-DD (UTC). */
+  /** YYYY-MM-DD in the business time zone. */
   date: string
   orders: number
   /** Admins only. */
@@ -39,6 +40,8 @@ export interface Dashboard {
   days: number
   from: string
   to: string
+  /** The zone the days are counted in; absent on an older server (UTC). */
+  timezone?: string
   currency: string
   can_see_money: boolean
   totals: {
@@ -51,7 +54,7 @@ export interface Dashboard {
   overview: {
     total_users: number
     total_orders: number
-    /** Customer sign-ups since midnight UTC. */
+    /** Customer sign-ups since midnight in the business time zone. */
     new_users_today: number
     /** All revenue ever, after refunds. Admins only. */
     total_revenue?: ApiMoney

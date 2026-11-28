@@ -1,4 +1,5 @@
 import {
+  Clock,
   Code,
   CreditCard,
   Gauge,
@@ -211,6 +212,12 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             confirmOff: "Customers can no longer buy foreign numbers.",
           },
           {
+            key: "features.rentals",
+            label: "Number rentals",
+            confirmOff:
+              "Customers can no longer rent numbers. Rentals already bought keep working.",
+          },
+          {
             key: "features.boosting",
             label: "Boosting",
             confirmOff: "Customers can no longer place boosting orders.",
@@ -413,6 +420,24 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
       {
         title: "Display",
         fields: [{ key: "wallet.display_decimals", label: "Display decimals" }],
+      },
+    ],
+  },
+  {
+    slug: "business",
+    label: "Business time",
+    description: "The time zone your days follow, from midnight to midnight.",
+    icon: Clock,
+    sections: [
+      {
+        title: "Time zone",
+        fields: [
+          {
+            key: "business.timezone",
+            label: "Business time zone",
+            control: "timezone",
+          },
+        ],
       },
     ],
   },

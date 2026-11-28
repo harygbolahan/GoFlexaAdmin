@@ -42,7 +42,7 @@ const RANGE = "all"
 const isAbort = (err: unknown) =>
   err instanceof DOMException && err.name === "AbortError"
 
-/** "2026-11-22" (a UTC day) -> "Nov 22". */
+/** "2026-11-22" (a calendar day, shown as written) -> "Nov 22". */
 const dayLabel = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
     month: "short",
@@ -141,7 +141,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description="How the marketplace is performing, all time. Days are in UTC."
+        description={`How the marketplace is performing, all time.${data ? ` Days run midnight to midnight, ${data.timezone ?? "UTC"} time.` : ""}`}
       />
 
       {error && (
@@ -274,7 +274,7 @@ function StatCards({ data }: { data: Dashboard }) {
     {
       label: "Registrations today",
       value: num(overview.new_users_today),
-      note: "Signed up since midnight (UTC)",
+      note: "Signed up since midnight",
       icon: UserPlus,
     }
   )

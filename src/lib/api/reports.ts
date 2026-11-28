@@ -1,11 +1,12 @@
-import { api } from "./client"
+import { api, apiPage } from "./client"
 import type { ApiMoney } from "./dashboard"
 
 /**
  * GET /admin/reports/profit?from=&to= (admins only): sales, refunds,
- * revenue, cost, profit and funding over any range of UTC days (up to 366),
- * with the same number of days just before for comparison. Airtime is its
- * own service ("airtime") although it sells under Data.
+ * revenue, cost, profit and funding over any range of days in the business
+ * time zone (up to 366), with the same number of days just before for
+ * comparison. Airtime is its own service ("airtime") although it sells under
+ * Data.
  */
 
 export interface ProfitTotals {
@@ -58,6 +59,8 @@ export interface ProfitReport {
   from: string
   to: string
   days: number
+  /** The zone the days are counted in; absent on an older server (UTC). */
+  timezone?: string
   currency: string
   totals: ProfitTotals
   spread_profit: SpreadProfit
@@ -73,3 +76,24 @@ export const getProfitReport = (
   to: string,
   signal?: AbortSignal
 ) => api<ProfitReport>("/admin/reports/profit", { query: { from, to }, signal })
+
+/** One order behind the totals. A fully refunded order costs and earns nothing. */
+export interface ProfitOrder {
+  uuid: string
+  /** A vertical, or "airtime". */
+  service: string
+  description: string
+  supplier: { slug: string; label: string }
+  user: { id: number; username: string } | null
+  sales: ApiMoney
+  refunds: ApiMoney
+  cost: ApiMoney
+  profit: ApiMoney
+  created_at: string
+}
+
+/** GET /admin/reports/profit/orders: the counted orders, newest first. */
+export const listProfitOrders = (
+  query: { from: string; to: string; page: number; per_page: number },
+  signal?: AbortSignal
+) => apiPage<ProfitOrder>("/admin/reports/profit/orders", { query, signal })

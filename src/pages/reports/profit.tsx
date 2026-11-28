@@ -4,6 +4,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Banknote,
+  CalendarDays,
   Download,
   Loader2,
   PiggyBank,
@@ -13,30 +14,32 @@ import {
 } from "lucide-react"
 import { ApproxLocal } from "@/components/approx-local"
 import { Button } from "@/components/ui/button"
+import { DataTable, usePerPage, type Column } from "@/components/ui/data-table"
 import { Card, CardHeader, Input, Select } from "@/components/ui/kit"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { verticalLabel, type Vertical } from "@/data/common"
-import { errorMessage } from "@/lib/api/client"
+import { errorMessage, type PageMeta } from "@/lib/api/client"
+import { loadPublicConfig } from "@/lib/api/config"
 import type { ApiMoney, SeriesPoint } from "@/lib/api/dashboard"
 import {
   getProfitReport,
+  listProfitOrders,
+  type ProfitOrder,
   type ProfitReport,
   type ProfitRow,
   type ProfitTotals,
 } from "@/lib/api/reports"
 import { downloadCsv } from "@/lib/csv"
-import { money, num, usd } from "@/lib/format"
+import { calendarDay, dateTimeIn, money, num, todayIn, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 import { TrendChart } from "@/pages/dashboard"
 
-/** A calendar day in UTC, "YYYY-MM-DD". */
-const utcDay = (d: Date) => d.toISOString().slice(0, 10)
-
+/** Plain calendar arithmetic on "YYYY-MM-DD"; no time zone involved. */
 function addDays(day: string, n: number): string {
   const d = new Date(`${day}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
-  return utcDay(d)
+  return d.toISOString().slice(0, 10)
 }
 
 type Preset =
@@ -52,8 +55,8 @@ const PRESETS: { value: Preset; label: string }[] = [
   { value: "custom", label: "Pick dates" },
 ]
 
-function presetRange(preset: Preset): [string, string] | null {
-  const today = utcDay(new Date())
+/** The days a preset covers, counted from today; null for picked dates. */
+function presetRange(preset: Preset, today: string): [string, string] | null {
   const firstOfMonth = `${today.slice(0, 8)}01`
   switch (preset) {
     case "today":
@@ -89,28 +92,36 @@ function change(current: number, previous: number): number | null {
 /**
  * BitraHQ's Profit Analysis: funding, sales, supplier cost and profit for
  * any days, split by service and supplier, against the days just before.
- * Admins only. Days are UTC.
+ * Admins only. Days run midnight to midnight in the business time zone.
  */
 export function ProfitPage() {
   usePageTitle("Profit analysis")
   const [params, setParams] = useSearchParams()
   const preset = (params.get("range") ?? "today") as Preset
-  const custom = presetRange(preset) === null
-  const [from, to] = presetRange(preset) ?? [
-    params.get("from") ?? utcDay(new Date()),
-    params.get("to") ?? utcDay(new Date()),
-  ]
+  const custom = presetRange(preset, "2000-01-01") === null
+  const pickedFrom = params.get("from")
+  const pickedTo = params.get("to")
 
   const [data, setData] = React.useState<ProfitReport | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [tick, setTick] = React.useState(0)
-  const key = `${from}:${to}:${tick}`
+  const key = `${preset}:${pickedFrom}:${pickedTo}:${tick}`
   const [settled, setSettled] = React.useState<string | null>(null)
   const loading = settled !== key
 
   React.useEffect(() => {
     const ctrl = new AbortController()
-    getProfitReport(from, to, ctrl.signal)
+    // "Today" depends on the business time zone, so that comes first. It is
+    // worked out on every load, so Refresh moves on after midnight.
+    loadPublicConfig()
+      .then((config) => {
+        const today = todayIn(config.business?.timezone ?? "UTC")
+        const [from, to] = presetRange(preset, today) ?? [
+          pickedFrom ?? today,
+          pickedTo ?? today,
+        ]
+        return getProfitReport(from, to, ctrl.signal)
+      })
       .then((r) => {
         setData(r)
         setError(null)
@@ -120,10 +131,16 @@ export function ProfitPage() {
         setError(errorMessage(err, "Couldn't load the report."))
       })
       .finally(
-        () => !ctrl.signal.aborted && setSettled(`${from}:${to}:${tick}`)
+        () =>
+          !ctrl.signal.aborted &&
+          setSettled(`${preset}:${pickedFrom}:${pickedTo}:${tick}`)
       )
     return () => ctrl.abort()
-  }, [from, to, tick])
+  }, [preset, pickedFrom, pickedTo, tick])
+
+  // What the date boxes show: the picked days, else the ones on screen.
+  const from = pickedFrom ?? data?.from ?? ""
+  const to = pickedTo ?? data?.to ?? ""
 
   const setRange = (value: Preset) =>
     setParams(
@@ -223,7 +240,7 @@ export function ProfitPage() {
     <div className="space-y-6">
       <PageHeader
         title="Profit analysis"
-        description="What came in, what suppliers cost and what was left, for any days. Days are in UTC; orders count on the day they were placed."
+        description="What came in, what suppliers cost and what was left, for any days. Orders count on the day they were placed."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -294,6 +311,8 @@ export function ProfitPage() {
             loading && "opacity-60"
           )}
         >
+          <Period report={data} />
+
           <Totals report={data} />
 
           {data.days > 1 && (
@@ -340,9 +359,205 @@ export function ProfitPage() {
               </span>
             )}
           />
+          <CountedOrders
+            key={`${data.from}:${data.to}`}
+            from={data.from}
+            to={data.to}
+            timezone={data.timezone ?? "UTC"}
+            refresh={tick}
+          />
         </div>
       )}
     </div>
+  )
+}
+
+/** Exactly which hours the figures cover, and what they are compared with. */
+function Period({ report }: { report: ProfitReport }) {
+  const timezone = report.timezone ?? "UTC"
+  const today = todayIn(timezone)
+  const running = report.to >= today
+  const oneDay = report.from === report.to
+  const end = running
+    ? "now"
+    : oneDay
+      ? "11:59 PM"
+      : `${calendarDay(report.to)}, 11:59 PM`
+  const previous = report.previous
+
+  return (
+    <Card className="flex items-start gap-3 p-4 sm:px-5">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <CalendarDays className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-medium">
+          {oneDay && report.from === today && "Today, "}
+          {calendarDay(report.from)}, 12:00 AM to {end}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {timezone} time. Compared with{" "}
+          {previous.from === previous.to
+            ? `the whole of ${calendarDay(previous.from)}`
+            : `${calendarDay(previous.from)} to ${calendarDay(previous.to)}, the ${report.days} days before`}
+          .
+        </p>
+      </div>
+    </Card>
+  )
+}
+
+/** The orders behind the totals, so each figure can be traced to a time. */
+function CountedOrders({
+  from,
+  to,
+  timezone,
+  refresh,
+}: {
+  from: string
+  to: string
+  timezone: string
+  refresh: number
+}) {
+  const [page, setPage] = React.useState(1)
+  const [perPage, setPerPage] = usePerPage()
+  const [rows, setRows] = React.useState<ProfitOrder[]>([])
+  const [meta, setMeta] = React.useState<PageMeta | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const key = `${page}:${perPage}:${refresh}`
+  const [settled, setSettled] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    listProfitOrders({ from, to, page, per_page: perPage }, ctrl.signal)
+      .then((res) => {
+        setRows(res.data)
+        setMeta(res.meta)
+        setError(null)
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted) return
+        setError(errorMessage(err, "Couldn't load the orders."))
+      })
+      .finally(
+        () =>
+          !ctrl.signal.aborted && setSettled(`${page}:${perPage}:${refresh}`)
+      )
+    return () => ctrl.abort()
+  }, [from, to, page, perPage, refresh])
+
+  const columns: Column<ProfitOrder>[] = [
+    {
+      id: "time",
+      header: "Placed",
+      cell: (o) => (
+        <span className="whitespace-nowrap">
+          {dateTimeIn(o.created_at, timezone)}
+        </span>
+      ),
+    },
+    {
+      id: "order",
+      header: "Order",
+      cell: (o) => (
+        <div className="max-w-72 min-w-0">
+          <Link
+            to={`/orders/${o.uuid}`}
+            className="block truncate font-medium hover:text-primary"
+          >
+            {o.description}
+          </Link>
+          <p className="truncate text-xs text-muted-foreground">
+            {serviceLabel(o.service)} · {o.supplier.label}
+          </p>
+        </div>
+      ),
+    },
+    {
+      id: "customer",
+      header: "Customer",
+      cell: (o) =>
+        o.user ? (
+          <Link to={`/users/${o.user.id}`} className="hover:text-primary">
+            @{o.user.username}
+          </Link>
+        ) : (
+          <span className="text-muted-foreground">Deleted account</span>
+        ),
+    },
+    {
+      id: "sales",
+      header: "Sales",
+      align: "right",
+      cell: (o) => (
+        <span className="tabular-nums">
+          {usd(amt(o.sales))}
+          {amt(o.refunds) > 0 && (
+            <span className="block text-[11px] text-muted-foreground">
+              {usd(amt(o.refunds))} refunded
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      id: "cost",
+      header: "Cost",
+      align: "right",
+      cell: (o) => <span className="tabular-nums">{usd(amt(o.cost))}</span>,
+    },
+    {
+      id: "profit",
+      header: "Profit",
+      align: "right",
+      cell: (o) => (
+        <span
+          className={cn(
+            "tabular-nums",
+            amt(o.profit) < 0 && "text-destructive"
+          )}
+        >
+          {usd(amt(o.profit))}
+        </span>
+      ),
+    },
+  ]
+
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="font-heading text-base font-semibold">Orders counted</h2>
+        <p className="text-xs text-muted-foreground">
+          Every completed order in these days, newest first. Times are{" "}
+          {timezone} time.
+        </p>
+      </div>
+      {error && (
+        <Notice tone="danger" title="Couldn't load the orders">
+          {error}
+        </Notice>
+      )}
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getKey={(o) => o.uuid}
+        rowHref={(o) => `/orders/${o.uuid}`}
+        caption="Orders counted"
+        empty={{ title: "No orders in these days" }}
+        server={{
+          page: meta?.current_page ?? page,
+          lastPage: meta?.last_page ?? 1,
+          total: meta?.total ?? 0,
+          perPage: meta?.per_page ?? perPage,
+          onPageChange: setPage,
+          onPerPageChange: (n) => {
+            setPerPage(n)
+            setPage(1)
+          },
+          loading: settled !== key,
+        }}
+      />
+    </section>
   )
 }
 
@@ -443,12 +658,6 @@ function Totals({ report }: { report: ProfitReport }) {
       <SpreadCard report={report} />
       <p className="text-xs text-muted-foreground">
         Naira figures are approximate: today's market rate, without the spread.
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Compared with {report.previous.from}
-        {report.previous.to !== report.previous.from &&
-          ` to ${report.previous.to}`}
-        , the {report.days === 1 ? "day" : `${report.days} days`} before.
       </p>
     </div>
   )

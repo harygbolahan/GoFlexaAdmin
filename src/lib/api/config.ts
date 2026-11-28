@@ -6,6 +6,8 @@ import { api } from "./client"
  * reads are typed.
  */
 export interface PublicConfig {
+  /** Where the business counts its days; absent on an older server (UTC). */
+  business?: { timezone?: string }
   auth?: {
     phone_requirement?: "required" | "optional" | "hidden"
     allow_username_change?: boolean
