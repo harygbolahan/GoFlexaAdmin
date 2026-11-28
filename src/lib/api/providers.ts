@@ -65,6 +65,26 @@ export const listSupplierCalls = (
     }
   >
 
+/** Where a supplier account's webhook points (only the host: the full URL holds a secret). */
+export interface SupplierWebhook {
+  supported: boolean
+  /** The account sends its events to this site. */
+  connected: boolean
+  host: string | null
+  /** Delivery is on (the supplier pauses it after repeated failures). */
+  enabled: boolean | null
+}
+
+export const getSupplierWebhook = (id: number, signal?: AbortSignal) =>
+  api<SupplierWebhook>(`/admin/providers/${id}/webhook`, { signal })
+
+/** Points the supplier account's webhook at this site. Refused (WEBHOOK_IN_USE) when another site holds it. */
+export const connectSupplierWebhook = (id: number) =>
+  api<SupplierWebhook>(`/admin/providers/${id}/webhook`, { method: "POST" })
+
+/** Suppliers whose webhook can be connected from the admin. */
+export const WEBHOOK_SLUGS = ["pvadeals"]
+
 /** Drops cached prices, stock checks, the balance reading and login tokens. */
 export const clearSupplierCache = (id: number) =>
   api<{ cleared: string[] }>(`/admin/providers/${id}/clear-cache`, {

@@ -45,8 +45,20 @@ const GROUP = "pricing"
 const MIN_PCT = "pricing.min_margin_pct"
 const MIN_FLAT = "pricing.min_margin_flat"
 const TTL = "pricing.quote_ttl_seconds"
+const API_PCT = "pricing.api_discount_pct"
+const API_MODE = "pricing.api_discount_mode"
 
-const MARKUP_KEYS = VERTICALS.map((v) => markupKey(v.key))
+/** Rows of the markup table: one per service, plus long-term number rentals right after numbers. */
+const ROWS: { key: string; label: string }[] = VERTICALS.flatMap((v) =>
+  v.key === "numbers"
+    ? [
+        { key: markupKey(v.key), label: v.label },
+        { key: "pricing.markup_numbers_rental", label: "Foreign numbers: long-term rentals" },
+      ]
+    : [{ key: markupKey(v.key), label: v.label }]
+)
+
+const MARKUP_KEYS = ROWS.map((r) => r.key)
 
 /** Every editable value as text, keyed by full setting key. Markups are {type, value}. */
 type Draft = Record<string, Markup | string>
@@ -65,7 +77,7 @@ function toDraft(byKey: Map<string, Setting>, from: "value" | "default") {
     const s = byKey.get(key)
     if (s) draft[key] = asMarkup(s[from])
   }
-  for (const key of [MIN_PCT, MIN_FLAT, TTL]) {
+  for (const key of [MIN_PCT, MIN_FLAT, TTL, API_PCT, API_MODE]) {
     const s = byKey.get(key)
     if (s) draft[key] = s[from] === null ? "" : String(s[from])
   }
@@ -192,6 +204,9 @@ export function MarkupsPage() {
       if (!isDecimal(v) || Number(v) > 1000)
         found[key] = "Enter 0 to 1000, up to 4 decimals."
     }
+    const apiPct = String(draft[API_PCT] ?? "")
+    if (byKey.has(API_PCT) && (!isDecimal(apiPct) || Number(apiPct) > 90))
+      found[API_PCT] = "Enter 0 to 90, up to 4 decimals."
     const ttl = String(draft[TTL] ?? "").trim()
     if (!/^\d+$/.test(ttl) || Number(ttl) < 30 || Number(ttl) > 3600)
       found[TTL] = "Enter a whole number of seconds from 30 to 3600."
@@ -416,8 +431,8 @@ export function MarkupsPage() {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {VERTICALS.map((v) => {
-                const key = markupKey(v.key)
+              {ROWS.map((v) => {
+                const key = v.key
                 const cell = draft[key] as Markup | undefined
                 if (!cell)
                   return (
@@ -552,6 +567,89 @@ export function MarkupsPage() {
           />
         </div>
       </Card>
+
+      {byKey.has(API_PCT) && (
+        <Card>
+          <CardHeader
+            title="API discount"
+            description="An extra discount for customers with approved API access, on everything they buy (website and API). The minimum margin above still applies."
+          />
+          <div className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+            <MarginField
+              label="API discount (%)"
+              settingKey={API_PCT}
+              unit="%"
+              setting={byKey.get(API_PCT)}
+              value={String(draft[API_PCT] ?? "")}
+              def={String(defaults[API_PCT] ?? "")}
+              error={errors[API_PCT]}
+              extra="0 turns it off."
+              onChange={(v) => setValue(API_PCT, v)}
+            />
+            <Field
+              label="With the level discount"
+              hint={`Default ${defaults[API_MODE] === "stack" ? "add both" : "higher one wins"}. ${changedText(byKey.get(API_MODE))}.`}
+            >
+              <Select
+                id={API_MODE}
+                value={String(draft[API_MODE] ?? "higher")}
+                onChange={(e) => setValue(API_MODE, e.target.value)}
+              >
+                <option value="higher">Higher one wins</option>
+                <option value="stack">Add both</option>
+              </Select>
+            </Field>
+          </div>
+          <ApiDiscountExample
+            apiPct={Number(draft[API_PCT])}
+            mode={String(draft[API_MODE] ?? "higher")}
+            levels={previewLevels}
+          />
+        </Card>
+      )}
+    </div>
+  )
+}
+
+/** The combined discount: "higher" keeps the bigger one; "stack" applies both in turn. Mirrors the backend. */
+function combinedDiscount(levelPct: number, apiPct: number, mode: string): number {
+  if (!(apiPct > 0)) return levelPct
+  return mode === "stack" ? levelPct + apiPct - (levelPct * apiPct) / 100 : Math.max(levelPct, apiPct)
+}
+
+const pct = (n: number) => `${Number(n.toFixed(2))}%`
+
+/** One line per preview level: what an approved API user at that level gets off. */
+function ApiDiscountExample({
+  apiPct,
+  mode,
+  levels,
+}: {
+  apiPct: number
+  mode: string
+  levels: { key: string; name: string; discount_pct: string }[]
+}) {
+  if (!Number.isFinite(apiPct) || apiPct <= 0 || levels.length === 0) {
+    return (
+      <p className="border-t px-5 py-3 text-xs text-muted-foreground">
+        Off: API users pay the same as everyone at their level.
+      </p>
+    )
+  }
+  return (
+    <div className="space-y-1 border-t px-5 py-3 text-xs text-muted-foreground">
+      {levels.map((l) => {
+        const levelPct = Number(l.discount_pct)
+        return (
+          <p key={l.key}>
+            API user at <span className="font-medium text-foreground">{l.name}</span> ({pct(levelPct)} level
+            discount):{" "}
+            <span className="font-medium text-foreground">
+              {pct(combinedDiscount(levelPct, apiPct, mode))} off
+            </span>
+          </p>
+        )
+      })}
     </div>
   )
 }

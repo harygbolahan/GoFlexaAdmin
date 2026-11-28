@@ -28,6 +28,8 @@ import { getSupplierBalances, type SupplierBalance } from "@/lib/api/dashboard"
 import {
   catalogLink,
   clearSupplierCache,
+  connectSupplierWebhook,
+  getSupplierWebhook,
   keysLink,
   listAdminProviders,
   openOrdersLink,
@@ -36,7 +38,9 @@ import {
   SERVER_COLORS,
   syncNumberCatalog,
   updateProvider,
+  WEBHOOK_SLUGS,
   type AdminProvider,
+  type SupplierWebhook,
 } from "@/lib/api/providers"
 import { verticalLabel } from "@/data/common"
 import { fullDateTime, money, timeAgo } from "@/lib/format"
@@ -417,6 +421,8 @@ function ProviderDetail({ id }: { id: number }) {
         />
       </div>
 
+      {WEBHOOK_SLUGS.includes(p.slug) && <WebhookCard p={p} />}
+
       {scope ? (
         <SupplierSettings
           group={scope.group}
@@ -509,6 +515,98 @@ function Row({
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right">{children}</dd>
     </div>
+  )
+}
+
+/**
+ * Where the supplier account sends its events (new SMS, renewals). The
+ * account has one webhook URL: connecting points it here, and is refused
+ * while another site holds it.
+ */
+function WebhookCard({ p }: { p: AdminProvider }) {
+  const toast = useToast()
+  const [state, setState] = React.useState<SupplierWebhook | null>(null)
+  const [loadError, setLoadError] = React.useState<unknown>(null)
+  const [working, setWorking] = React.useState(false)
+
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    getSupplierWebhook(p.id, ctrl.signal)
+      .then((w) => {
+        setState(w)
+        setLoadError(null)
+      })
+      .catch((err) => !ctrl.signal.aborted && setLoadError(err))
+    return () => ctrl.abort()
+  }, [p.id])
+
+  const otherSite = Boolean(state && !state.connected && state.host)
+
+  const connect = async () => {
+    setWorking(true)
+    try {
+      const next = await connectSupplierWebhook(p.id)
+      setState(next)
+      toast.success("Webhook connected", "New SMS and renewals now reach this site within seconds.")
+    } catch (err) {
+      toast.error("Couldn't connect the webhook", errorMessage(err))
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Webhook"
+        description="Lets the supplier tell this site the moment an SMS arrives or a rental renews. Without it, new SMS only show up on the next status check."
+      />
+      <div className="space-y-3 px-5 pb-5 text-sm">
+        {loadError ? (
+          <Notice tone="danger" title="Couldn't read the webhook">
+            {errorMessage(loadError)}
+          </Notice>
+        ) : !state ? (
+          <Loader2 className="size-5 animate-spin text-primary" />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {state.connected ? (
+                <Badge tone="success" dot>
+                  Connected to this site
+                </Badge>
+              ) : otherSite ? (
+                <Badge tone="warning" dot>
+                  Points to {state.host}
+                </Badge>
+              ) : (
+                <Badge tone="neutral" dot>
+                  Not set
+                </Badge>
+              )}
+              {state.connected && state.enabled === false && (
+                <Badge tone="danger" dot>
+                  Paused by the supplier
+                </Badge>
+              )}
+            </div>
+            {otherSite && (
+              <Notice tone="warning" title="This account's webhook belongs to another site">
+                The supplier account sends its events to {state.host}, and an account has only one webhook. Use a
+                separate supplier account for this site (put its API key below), or clear the webhook at the supplier
+                first.
+              </Notice>
+            )}
+            {!otherSite && (!state.connected || state.enabled === false) && (
+              <Button onClick={connect} disabled={working}>
+                {working ? <Loader2 className="animate-spin" /> : <PlugZap />}
+                {state.connected ? "Reconnect webhook" : "Connect webhook"}
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
   )
 }
 

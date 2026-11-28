@@ -506,6 +506,12 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Rental cancel window",
             unit: "min",
           },
+          { key: "numbers.rental_renewals_enabled", label: "Rental renewals" },
+          {
+            key: "numbers.rental_renewal_grace_minutes",
+            label: "Wait for a renewal",
+            unit: "min",
+          },
           {
             key: "numbers.price_cache_seconds",
             label: "Reuse live prices for",
