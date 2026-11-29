@@ -19,6 +19,7 @@ Every screen is its own route (`src/App.tsx`). Detail screens open from the list
 | --- | --- |
 | Sign-in | `/login`, `/login/two-factor`, `/forgot-password`, `/reset-password`, `/setup-2fa` (forced while staff 2FA is required and off) |
 | Dashboard | `/` |
+| Reports | `/reports/profit`, `/reports/users` (visitors, new users, logins) |
 | Orders | `/orders`, `/orders/:uuid` |
 | Deposits and wallets | `/deposits`, `/deposits/:id`, `/wallets` |
 | Users | `/users`, `/users/:id` (overview), `/users/:id/wallet`, `/orders`, `/deposits`, `/audit` |

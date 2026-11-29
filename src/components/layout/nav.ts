@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Banknote,
+  ChartColumn,
   GalleryHorizontal,
   Code2,
   GraduationCap,
@@ -53,6 +54,12 @@ export const NAV_GROUPS: NavGroup[] = [
         to: "/reports/profit",
         label: "Profit analysis",
         icon: TrendingUp,
+        adminOnly: true,
+      },
+      {
+        to: "/reports/users",
+        label: "Users & visitors",
+        icon: ChartColumn,
         adminOnly: true,
       },
     ],

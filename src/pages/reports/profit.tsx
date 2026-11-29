@@ -32,17 +32,11 @@ import {
   type ProfitTotals,
 } from "@/lib/api/reports"
 import { downloadCsv } from "@/lib/csv"
+import { addDays, presetRange, RANGE_PRESETS } from "@/lib/date-range"
 import { calendarDay, dateTimeIn, money, num, todayIn, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 import { TrendChart } from "@/pages/dashboard"
-
-/** Plain calendar arithmetic on "YYYY-MM-DD"; no time zone involved. */
-function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
 
 /** A preset, or one month as "m:YYYY-MM". */
 type Preset =
@@ -56,12 +50,7 @@ type Preset =
   | `m:${string}`
 
 const PRESETS: { value: Preset; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "yesterday", label: "Yesterday" },
-  { value: "7d", label: "Last 7 days" },
-  { value: "30d", label: "Last 30 days" },
-  { value: "month", label: "This month" },
-  { value: "last_month", label: "Last month" },
+  ...RANGE_PRESETS,
   { value: "custom", label: "Pick dates" },
 ]
 
@@ -82,30 +71,12 @@ function monthRange(month: string, today: string): [string, string] {
   return [first, last > today && first <= today ? today : last]
 }
 
-/** The days a preset covers, counted from today; null for picked dates. */
-function presetRange(preset: Preset, today: string): [string, string] | null {
-  const firstOfMonth = `${today.slice(0, 8)}01`
+/** The days a preset or a month covers; null for picked dates. */
+function daysOf(preset: Preset, today: string): [string, string] | null {
   if (/^m:\d{4}-(0[1-9]|1[0-2])$/.test(preset)) {
     return monthRange(preset.slice(2), today)
   }
-  switch (preset) {
-    case "today":
-      return [today, today]
-    case "yesterday":
-      return [addDays(today, -1), addDays(today, -1)]
-    case "7d":
-      return [addDays(today, -6), today]
-    case "30d":
-      return [addDays(today, -29), today]
-    case "month":
-      return [firstOfMonth, today]
-    case "last_month": {
-      const end = addDays(firstOfMonth, -1)
-      return [`${end.slice(0, 8)}01`, end]
-    }
-    default:
-      return null
-  }
+  return presetRange(preset, today)
 }
 
 const SERVICE_LABELS: Record<string, string> = { airtime: "Airtime" }
@@ -147,7 +118,7 @@ export function ProfitPage() {
     loadPublicConfig()
       .then((config) => {
         const today = todayIn(config.business?.timezone ?? "UTC")
-        const [from, to] = presetRange(preset, today) ?? [
+        const [from, to] = daysOf(preset, today) ?? [
           pickedFrom ?? today,
           pickedTo ?? today,
         ]

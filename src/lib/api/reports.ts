@@ -1,5 +1,6 @@
 import { api, apiPage } from "./client"
 import type { ApiMoney, LocalMoney } from "./dashboard"
+import type { OrderUserSummary } from "./orders"
 
 /**
  * GET /admin/reports/profit?from=&to= (admins only): sales, refunds,
@@ -126,3 +127,95 @@ export const listProfitOrders = (
   query: { from: string; to: string; page: number; per_page: number },
   signal?: AbortSignal
 ) => apiPage<ProfitOrder>("/admin/reports/profit/orders", { query, signal })
+
+/*
+ * GET /admin/reports/users?from=&to= (admins only): visitors, new users,
+ * logins and active customers over days in the business time zone. Visitors,
+ * logins and active users are null on days before counting began.
+ */
+
+export interface TrafficTotals {
+  new_users: number
+  /** Accounts the import created, by the day they signed up on the old site. */
+  imported_users: number
+  /** Each browser once over the whole range. */
+  visitors: number | null
+  /** Each browser once per day. */
+  visits: number | null
+  logins: number | null
+  people_signed_in: number | null
+  active_users: number | null
+  /** Sign-ups from counted browsers, per visitor. */
+  signup_rate_pct: string | null
+}
+
+export interface TrafficDay {
+  date: string
+  visitors: number | null
+  new_users: number
+  imported_users: number
+  logins: number | null
+  active_users: number | null
+  signup_rate_pct: string | null
+}
+
+export interface TrafficReport {
+  from: string
+  to: string
+  days: number
+  timezone: string
+  /** The first day anything was counted; null before that. */
+  counting_since: string | null
+  totals: TrafficTotals
+  /** The new users who signed up on this site, and what they have done since. */
+  analysis: {
+    new_users: number
+    verified: number
+    funded: number
+    ordered: number
+    referred: number
+  }
+  /** "unrecorded" holds sign-ups whose browser wasn't counted. */
+  sources: { source: string; visits: number; sign_ups: number }[]
+  series: TrafficDay[]
+}
+
+export const getTrafficReport = (
+  from: string,
+  to: string,
+  signal?: AbortSignal
+) => api<TrafficReport>("/admin/reports/users", { query: { from, to }, signal })
+
+export interface SignUp extends OrderUserSummary {
+  created_at: string
+  imported: boolean
+  verified: boolean
+  funded: boolean
+  ordered: boolean
+  referred: boolean
+  source: string | null
+}
+
+export interface SignIn extends OrderUserSummary {
+  logins: number
+  last_login_at: string
+}
+
+interface DaysQuery {
+  from: string
+  to: string
+  page: number
+  per_page: number
+}
+
+export const listSignUps = (query: DaysQuery, signal?: AbortSignal) =>
+  apiPage<SignUp>("/admin/reports/users/sign-ups", {
+    query: { ...query },
+    signal,
+  })
+
+export const listSignIns = (query: DaysQuery, signal?: AbortSignal) =>
+  apiPage<SignIn>("/admin/reports/users/logins", {
+    query: { ...query },
+    signal,
+  })
