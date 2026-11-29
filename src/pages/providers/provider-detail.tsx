@@ -65,7 +65,7 @@ function ProviderDetail({ id }: { id: number }) {
   const [error, setError] = React.useState<unknown>(null)
   const [version, setVersion] = React.useState(0)
   const [busy, setBusy] = React.useState<
-    null | "toggle" | "balance" | "sync" | "cache"
+    null | "toggle" | "rentals" | "balance" | "sync" | "cache"
   >(null)
 
   React.useEffect(() => {
@@ -170,6 +170,33 @@ function ProviderDetail({ id }: { id: number }) {
       toast.success(
         on ? "Supplier turned on" : "Supplier turned off",
         `${p.slug} is ${on ? "now" : "no longer"} used for new orders.`
+      )
+    } catch (err) {
+      replace(p)
+      toast.error("Couldn't change it", errorMessage(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const toggleRentals = async (on: boolean) => {
+    if (!on) {
+      const ok = await confirm({
+        title: `Stop rentals on ${p.slug}?`,
+        description:
+          "Customers can no longer buy new long-term rentals from it. One-time codes stay on, and rentals already bought keep working.",
+        confirmLabel: "Stop rentals",
+        tone: "warning",
+      })
+      if (!ok) return
+    }
+    replace({ ...p, rentals_enabled: on })
+    setBusy("rentals")
+    try {
+      replace(await updateProvider(p.id, { rentals_enabled: on }))
+      toast.success(
+        on ? "Rentals turned on" : "Rentals turned off",
+        `${p.slug} ${on ? "now sells" : "no longer sells"} long-term rentals.`
       )
     } catch (err) {
       replace(p)
@@ -354,6 +381,16 @@ function ProviderDetail({ id }: { id: number }) {
                 onCheckedChange={toggle}
               />
             </Row>
+            {p.supports_rentals && (
+              <Row label="Long-term rentals">
+                <Switch
+                  label={`Turn long-term rentals ${p.rentals_enabled ? "off" : "on"} for ${p.slug}`}
+                  checked={p.rentals_enabled ?? true}
+                  disabled={busy === "rentals"}
+                  onCheckedChange={toggleRentals}
+                />
+              </Row>
+            )}
             <Row label="Balance">
               <div className="flex items-center gap-3">
                 <BalanceCell

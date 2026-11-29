@@ -25,6 +25,10 @@ export interface AdminProvider {
   smm_panel_id?: number | null
   /** Data rows only: the supplier publishes a plan list we can sync. */
   supports_plan_sync?: boolean
+  /** Number rows only: the supplier has long-term rentals. */
+  supports_rentals?: boolean
+  /** Number rows only: new rentals may be sold on this server. */
+  rentals_enabled?: boolean
   /** Adapter bookkeeping, e.g. plans_synced_at / packages_synced_at. */
   meta?: Record<string, unknown> | null
   /** Calls to this supplier in the last 24 hours, and how many got no 2xx answer. */
@@ -108,7 +112,7 @@ export const SERVER_COLORS = [
 export const updateProvider = (
   id: number,
   change: Partial<
-    Pick<AdminProvider, "is_enabled" | "label" | "display_order">
+    Pick<AdminProvider, "is_enabled" | "label" | "display_order" | "rentals_enabled">
   > & {
     /** Number servers: the line under the server's name on the customer's server list ("" clears it). */
     description?: string | null
