@@ -16,6 +16,7 @@ import {
   ShoppingCart,
   Smartphone,
   ToggleRight,
+  Upload,
   Wallet,
   Wifi,
   type LucideIcon,
@@ -294,7 +295,7 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
     slug: "payments",
     label: "Payments",
     description:
-      "Cryptomus and Bachs keys, limits, fees and the coins and currencies you accept.",
+      "Cryptomus and Bachs keys, limits, fees and the coins and currencies you accept, plus the old bank accounts (PocketFi, PaymentPoint).",
     icon: CreditCard,
     sections: [
       {
@@ -407,6 +408,34 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             label: "Webhook time tolerance",
             unit: "sec",
           },
+        ],
+      },
+      {
+        title: "PocketFi (old bank accounts)",
+        description:
+          "Imported customers can keep paying into the bank account numbers they had before. Each transfer is converted from NGN at the admin rate, the deposit fee is taken, and the rest goes to their wallet. Point the PocketFi webhook at /api/v1/webhooks/pocketfi on the API domain. Turn it off at the end of the transition period.",
+        fields: [
+          {
+            key: "payments.pocketfi_enabled",
+            label: "Accept transfers",
+            confirmOff:
+              "Transfers into old account numbers stop being credited. The money still reaches PocketFi.",
+          },
+          { key: "payments.pocketfi_webhook_secret", label: "Webhook secret" },
+        ],
+      },
+      {
+        title: "PaymentPoint (old bank accounts)",
+        description:
+          "The same for the customers' old PaymentPoint account numbers. Point the PaymentPoint webhook at /api/v1/webhooks/paymentpoint on the API domain.",
+        fields: [
+          {
+            key: "payments.paymentpoint_enabled",
+            label: "Accept transfers",
+            confirmOff:
+              "Transfers into old PaymentPoint account numbers stop being credited. The money still reaches PaymentPoint.",
+          },
+          { key: "payments.paymentpoint_secret_key", label: "Secret key" },
         ],
       },
     ],
@@ -1282,6 +1311,32 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             unit: "min",
           },
           { key: "telegram.base_url", label: "Bot API base URL" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "import",
+    label: "User import",
+    description: "Defaults for importing customers from the old site.",
+    icon: Upload,
+    sections: [
+      {
+        title: "Defaults",
+        description:
+          "The import itself is on the User import page (System → User import), where these can be changed for each import.",
+        fields: [
+          {
+            key: "import.bitrahq_ngn_per_usd",
+            label: "Naira rate",
+            unit: "₦ per $1",
+            hint: "Used to convert imported balances. Leave empty to use today's NGN deposit rate.",
+          },
+          {
+            key: "import.bitrahq_min_balance_ngn",
+            label: "Smallest balance carried over",
+            unit: "₦",
+          },
         ],
       },
     ],

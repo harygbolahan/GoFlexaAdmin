@@ -599,6 +599,9 @@ function UserDetail({
             ),
           },
           { to: `/users/${user.id}/deposits`, label: "Deposits" },
+          ...(user.legacy_source
+            ? [{ to: `/users/${user.id}/earlier`, label: "Earlier history" }]
+            : []),
           ...(perms.auditTrail
             ? [{ to: `/users/${user.id}/audit`, label: "Audit trail" }]
             : []),

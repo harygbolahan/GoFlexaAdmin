@@ -3,7 +3,7 @@ import { Link } from "react-router-dom"
 import { Wallet, X } from "lucide-react"
 import { AuditChanges } from "@/components/audit-changes"
 import { Button } from "@/components/ui/button"
-import { Badge, Input, Select } from "@/components/ui/kit"
+import { Badge, Input, Segmented, Select } from "@/components/ui/kit"
 import { DataTable, type Column } from "@/components/ui/data-table"
 import { Notice } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
@@ -24,6 +24,12 @@ import {
 import { orderNumber } from "@/lib/api/orders"
 import { actorName, describeAudit } from "@/lib/audit"
 import { useUser } from "@/pages/users/user-detail"
+import {
+  userEarlierHistory,
+  userEarlierSummary,
+  type LegacyHistoryRow,
+  type LegacyKind,
+} from "@/lib/api/imports"
 import { dateTime, money, usd } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -549,6 +555,169 @@ function AuditTrail({ userId }: { userId: number }) {
           description: "Actions done to this user, and by them, appear here.",
         }}
         server={paging(meta, page, loading, setPage)}
+      />
+    </div>
+  )
+}
+
+/* ----------------------------- Earlier history ------------------------------ */
+
+const EARLIER_KINDS: { value: LegacyKind; label: string }[] = [
+  { value: "funding", label: "Funding" },
+  { value: "number", label: "Numbers" },
+  { value: "boosting", label: "Boosting" },
+]
+
+const EARLIER_TONE: Record<string, "success" | "warning" | "neutral" | "info"> =
+  {
+    completed: "success",
+    refunded: "info",
+    partial: "warning",
+    processing: "info",
+    pending: "neutral",
+    cancelled: "neutral",
+    expired: "neutral",
+  }
+
+/**
+ * The funding, number and boosting records brought over from the old site
+ * (naira, read-only), with the old site's own descriptions.
+ */
+export function UserEarlierHistoryPage() {
+  const { user } = useUser()
+  const [kind, setKind] = React.useState<LegacyKind>("funding")
+  const [page, setPage] = React.useState(1)
+  const [search, setSearch] = React.useState("")
+  const [summary, setSummary] = React.useState<Record<
+    LegacyKind,
+    number
+  > | null>(null)
+
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    userEarlierSummary(user.id, ctrl.signal)
+      .then(setSummary)
+      .catch(() => undefined)
+    return () => ctrl.abort()
+  }, [user.id])
+
+  const key = JSON.stringify([user.id, kind, page, search])
+  const { rows, meta, error, loading } = usePaged<LegacyHistoryRow>(
+    key,
+    (signal) =>
+      userEarlierHistory(
+        user.id,
+        { kind, page, per_page: 25, q: search },
+        signal
+      )
+  )
+
+  const columns: Column<LegacyHistoryRow>[] = [
+    {
+      id: "date",
+      header: "Date",
+      cell: (r) => (
+        <span className="whitespace-nowrap text-muted-foreground">
+          {r.occurred_at ? dateTime(r.occurred_at) : "—"}
+        </span>
+      ),
+    },
+    {
+      id: "what",
+      header: "What",
+      cell: (r) => (
+        <div className="max-w-96 min-w-0">
+          <p className="truncate font-medium">{r.title}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {[
+              r.details.from && `from ${r.details.from}`,
+              r.details.phone_number,
+              r.details.sms_code && `code ${r.details.sms_code}`,
+              r.details.type,
+              r.details.link,
+              r.details.quantity !== undefined && `qty ${r.details.quantity}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {r.details.raw && (
+            <p
+              className="truncate font-mono text-[11px] text-muted-foreground"
+              title={r.details.raw}
+            >
+              {r.details.raw}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: (r) => (
+        <Badge tone={EARLIER_TONE[r.status] ?? "neutral"}>
+          {humanize(r.status)}
+        </Badge>
+      ),
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      align: "right",
+      cell: (r) => (
+        <span className="font-medium tabular-nums">{amountOf(r.amount)}</span>
+      ),
+    },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <Notice title="From the old site">
+        Read-only records in naira, brought over with the customer. They don't
+        affect the wallet, reports or levels.
+      </Notice>
+      {error && (
+        <Notice tone="danger" title="Couldn't load the earlier history">
+          {error}
+        </Notice>
+      )}
+      <DataTable
+        rows={rows}
+        columns={columns}
+        getKey={(r) => r.id}
+        minWidth={760}
+        caption="Earlier history"
+        empty={{
+          title: "Nothing here",
+          description: "No records of this kind came over.",
+        }}
+        server={paging(meta, page, loading, setPage)}
+        toolbar={
+          <>
+            <Segmented
+              label="Kind"
+              value={kind}
+              onChange={(k) => {
+                setKind(k)
+                setPage(1)
+              }}
+              options={EARLIER_KINDS.map((k) => ({
+                value: k.value,
+                label: summary ? `${k.label} (${summary[k.value]})` : k.label,
+              }))}
+            />
+            <Input
+              aria-label="Search"
+              placeholder="Search"
+              className="max-w-56"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+            />
+          </>
+        }
       />
     </div>
   )

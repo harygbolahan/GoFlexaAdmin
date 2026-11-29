@@ -12,7 +12,7 @@ import type { WalletInfo } from "./users"
 export type DepositStatus =
   "pending" | "paid" | "underpaid" | "failed" | "expired" | "needs_review"
 
-export type Gateway = "cryptomus" | "bachs"
+export type Gateway = "cryptomus" | "bachs" | "pocketfi" | "paymentpoint"
 
 export const DEPOSIT_STATUSES: DepositStatus[] = [
   "pending",
@@ -43,6 +43,8 @@ export const DEPOSIT_STATUS_GROUPS: {
 export const GATEWAYS: { key: Gateway; label: string; note: string }[] = [
   { key: "cryptomus", label: "Cryptomus", note: "Crypto" },
   { key: "bachs", label: "Bachs", note: "Local" },
+  { key: "pocketfi", label: "PocketFi", note: "Old bank accounts" },
+  { key: "paymentpoint", label: "PaymentPoint", note: "Old bank accounts" },
 ]
 
 export const gatewayLabel = (g: string) =>

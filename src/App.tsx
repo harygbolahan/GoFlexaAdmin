@@ -17,6 +17,7 @@ import { UsersListPage } from "@/pages/users/users-list"
 import { UserDetailLayout, UserOverviewPage } from "@/pages/users/user-detail"
 import {
   UserAuditPage,
+  UserEarlierHistoryPage,
   UserDepositsPage,
   UserOrdersPage,
   UserWalletPage,
@@ -28,6 +29,7 @@ import { TicketsListPage } from "@/pages/support/tickets"
 import { TicketDetailPage } from "@/pages/support/ticket-detail"
 import { ReplacementsPage } from "@/pages/support/replacements"
 import { ApiAccessPage } from "@/pages/api-access"
+import { ImportsPage } from "@/pages/imports"
 import { ProviderDetailPage } from "@/pages/providers/provider-detail"
 import { ProvidersPage } from "@/pages/providers/providers"
 import {
@@ -99,6 +101,7 @@ export function App() {
             <Route path="orders" element={<UserOrdersPage />} />
             <Route path="deposits" element={<UserDepositsPage />} />
             <Route path="audit" element={<UserAuditPage />} />
+            <Route path="earlier" element={<UserEarlierHistoryPage />} />
           </Route>
           <Route path="deposits" element={<DepositsListPage />} />
           <Route path="deposits/:id" element={<DepositDetailPage />} />
@@ -117,6 +120,7 @@ export function App() {
             <Route path="providers/:id" element={<ProviderDetailPage />} />
             <Route path="reports/profit" element={<ProfitPage />} />
             <Route path="api-access" element={<ApiAccessPage />} />
+            <Route path="imports" element={<ImportsPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="email-templates" element={<EmailTemplatesPage />} />
             <Route path="numbers" element={<NumberCataloguePage />} />

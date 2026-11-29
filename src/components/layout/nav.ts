@@ -21,6 +21,7 @@ import {
   Settings,
   ShoppingCart,
   Smartphone,
+  Upload,
   Users,
   Wallet,
   Wifi,
@@ -155,6 +156,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Settings",
         icon: Settings,
         match: ["/settings"],
+        adminOnly: true,
+      },
+      {
+        to: "/imports",
+        label: "User import",
+        icon: Upload,
         adminOnly: true,
       },
       {
