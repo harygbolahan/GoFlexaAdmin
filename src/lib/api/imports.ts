@@ -42,8 +42,19 @@ export interface ImportTotals {
     pocketfi: number
     paymentpoint: number
   }
-  history: { funding: number; number: number; boosting: number }
+  history: { funding: number; number: number; boosting: number; data?: number }
   history_inserted: number
+  /** The old site's sales, loaded into the profit analysis by the import. */
+  report?: {
+    orders: number
+    sales_ngn: string
+    cost_ngn: string
+    profit_ngn: string
+    funding_ngn: string
+    first_day: string | null
+    last_day: string | null
+    ngn_per_usd: string
+  }
   referrals: {
     linked: number
     already_rewarded: number
@@ -105,6 +116,7 @@ export interface ImportRow {
   funding_count: number
   number_count: number
   boosting_count: number
+  data_count?: number
   note: string | null
 }
 
@@ -223,7 +235,7 @@ async function sendChunk(
 
 /* ----------------------------- Earlier history ------------------------------ */
 
-export type LegacyKind = "funding" | "number" | "boosting"
+export type LegacyKind = "funding" | "number" | "boosting" | "data"
 
 export interface LegacyHistoryRow {
   id: number
@@ -244,6 +256,8 @@ export interface LegacyHistoryRow {
     quantity?: number
     start_count?: number
     remains?: number
+    network?: string
+    plan?: string
   }
   occurred_at: string | null
 }

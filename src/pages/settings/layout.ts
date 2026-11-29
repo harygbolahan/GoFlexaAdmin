@@ -169,9 +169,21 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "brand.support_email", label: "Support email" },
           { key: "brand.support_telegram", label: "Support Telegram" },
           { key: "brand.support_whatsapp", label: "Support WhatsApp" },
-          { key: "brand.instagram_url", label: "Instagram link", hint: "Shown in the website footer. Leave empty to hide." },
-          { key: "brand.x_url", label: "X (Twitter) link", hint: "Shown in the website footer. Leave empty to hide." },
-          { key: "brand.tiktok_url", label: "TikTok link", hint: "Shown in the website footer. Leave empty to hide." },
+          {
+            key: "brand.instagram_url",
+            label: "Instagram link",
+            hint: "Shown in the website footer. Leave empty to hide.",
+          },
+          {
+            key: "brand.x_url",
+            label: "X (Twitter) link",
+            hint: "Shown in the website footer. Leave empty to hide.",
+          },
+          {
+            key: "brand.tiktok_url",
+            label: "TikTok link",
+            hint: "Shown in the website footer. Leave empty to hide.",
+          },
         ],
       },
       {
@@ -1237,7 +1249,8 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
   {
     slug: "mail",
     label: "Mail",
-    description: "SMTP credentials, sender identity, email links and the welcome email.",
+    description:
+      "SMTP credentials, sender identity, email links and the welcome email.",
     icon: Mail,
     sections: [
       {
@@ -1336,6 +1349,19 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             key: "import.bitrahq_min_balance_ngn",
             label: "Smallest balance carried over",
             unit: "₦",
+          },
+        ],
+      },
+      {
+        title: "Old sales",
+        description:
+          "The old site's sales appear in Profit analysis and on the dashboard.",
+        fields: [
+          {
+            key: "import.bitrahq_report_ngn_per_usd",
+            label: "Rate for dollar figures",
+            unit: "₦ per $1",
+            hint: "The old site's own report used 1650. Naira figures stay as recorded.",
           },
         ],
       },

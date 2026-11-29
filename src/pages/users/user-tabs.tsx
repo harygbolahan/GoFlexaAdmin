@@ -3,7 +3,13 @@ import { Link } from "react-router-dom"
 import { Wallet, X } from "lucide-react"
 import { AuditChanges } from "@/components/audit-changes"
 import { Button } from "@/components/ui/button"
-import { Badge, Input, Segmented, Select } from "@/components/ui/kit"
+import {
+  Badge,
+  Input,
+  Segmented,
+  Select,
+  type BadgeTone,
+} from "@/components/ui/kit"
 import { DataTable, type Column } from "@/components/ui/data-table"
 import { Notice } from "@/components/ui/page"
 import { StatusBadge } from "@/components/ui/status"
@@ -566,22 +572,23 @@ const EARLIER_KINDS: { value: LegacyKind; label: string }[] = [
   { value: "funding", label: "Funding" },
   { value: "number", label: "Numbers" },
   { value: "boosting", label: "Boosting" },
+  { value: "data", label: "Data & airtime" },
 ]
 
-const EARLIER_TONE: Record<string, "success" | "warning" | "neutral" | "info"> =
-  {
-    completed: "success",
-    refunded: "info",
-    partial: "warning",
-    processing: "info",
-    pending: "neutral",
-    cancelled: "neutral",
-    expired: "neutral",
-  }
+const EARLIER_TONE: Record<string, BadgeTone> = {
+  failed: "danger",
+  completed: "success",
+  refunded: "info",
+  partial: "warning",
+  processing: "info",
+  pending: "neutral",
+  cancelled: "neutral",
+  expired: "neutral",
+}
 
 /**
- * The funding, number and boosting records brought over from the old site
- * (naira, read-only), with the old site's own descriptions.
+ * The funding, number, boosting and data records brought over from the old
+ * site (naira, read-only), with the old site's own descriptions.
  */
 export function UserEarlierHistoryPage() {
   const { user } = useUser()
@@ -674,7 +681,7 @@ export function UserEarlierHistoryPage() {
     <div className="space-y-4">
       <Notice title="From the old site">
         Read-only records in naira, brought over with the customer. They don't
-        affect the wallet, reports or levels.
+        affect the wallet or levels.
       </Notice>
       {error && (
         <Notice tone="danger" title="Couldn't load the earlier history">
@@ -703,7 +710,9 @@ export function UserEarlierHistoryPage() {
               }}
               options={EARLIER_KINDS.map((k) => ({
                 value: k.value,
-                label: summary ? `${k.label} (${summary[k.value]})` : k.label,
+                label: summary
+                  ? `${k.label} (${summary[k.value] ?? 0})`
+                  : k.label,
               }))}
             />
             <Input

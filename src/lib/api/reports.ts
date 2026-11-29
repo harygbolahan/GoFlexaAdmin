@@ -1,5 +1,5 @@
 import { api, apiPage } from "./client"
-import type { ApiMoney } from "./dashboard"
+import type { ApiMoney, LocalMoney } from "./dashboard"
 
 /**
  * GET /admin/reports/profit?from=&to= (admins only): sales, refunds,
@@ -7,6 +7,9 @@ import type { ApiMoney } from "./dashboard"
  * time zone (up to 366), with the same number of days just before for
  * comparison. Airtime is its own service ("airtime") although it sells under
  * Data.
+ *
+ * Once the old site's export is imported, its sales and deposits are added in.
+ * A row holding some of them has "old" and "local" (its naira).
  */
 
 export interface ProfitTotals {
@@ -20,11 +23,21 @@ export interface ProfitTotals {
   deposits?: number
   /** Profit as % of revenue, one decimal; null with no revenue. */
   margin_pct: string | null
+  old?: boolean
+  local?: LocalAmounts | null
 }
+
+export type LocalAmounts = Partial<
+  Record<
+    "sales" | "refunds" | "revenue" | "cost" | "profit" | "funding",
+    LocalMoney
+  >
+>
 
 export interface ProfitRow extends ProfitTotals {
   service?: string
-  provider_id?: number
+  /** Null for the old site's suppliers. */
+  provider_id?: number | null
   slug?: string | null
   label?: string | null
   vertical?: string | null
@@ -62,6 +75,8 @@ export interface ProfitReport {
   /** The zone the days are counted in; absent on an older server (UTC). */
   timezone?: string
   currency: string
+  /** The old site's share of the totals; null when there is none. */
+  old?: { orders: number; deposits: number; ngn_per_usd: string } | null
   totals: ProfitTotals
   spread_profit: SpreadProfit
   previous: { from: string; to: string; totals: ProfitTotals }
@@ -77,14 +92,28 @@ export const getProfitReport = (
   signal?: AbortSignal
 ) => api<ProfitReport>("/admin/reports/profit", { query: { from, to }, signal })
 
+/** One calendar month, "YYYY-MM". */
+export interface ProfitMonth extends ProfitTotals {
+  month: string
+}
+
+/** GET /admin/reports/profit/months: every month so far, newest first. */
+export const getProfitMonths = (signal?: AbortSignal) =>
+  api<{ months: ProfitMonth[] }>("/admin/reports/profit/months", { signal })
+
 /** One order behind the totals. A fully refunded order costs and earns nothing. */
 export interface ProfitOrder {
   uuid: string
   /** A vertical, or "airtime". */
   service: string
   description: string
-  supplier: { slug: string; label: string }
+  supplier: { slug: string | null; label: string }
   user: { id: number; username: string } | null
+  /** From the old site: it has no order page here. */
+  old?: boolean
+  /** Old orders only: the customer's name there, and the exact naira. */
+  username?: string | null
+  local?: LocalAmounts | null
   sales: ApiMoney
   refunds: ApiMoney
   cost: ApiMoney

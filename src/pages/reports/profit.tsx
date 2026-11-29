@@ -22,8 +22,10 @@ import { errorMessage, type PageMeta } from "@/lib/api/client"
 import { loadPublicConfig } from "@/lib/api/config"
 import type { ApiMoney, SeriesPoint } from "@/lib/api/dashboard"
 import {
+  getProfitMonths,
   getProfitReport,
   listProfitOrders,
+  type ProfitMonth,
   type ProfitOrder,
   type ProfitReport,
   type ProfitRow,
@@ -42,8 +44,16 @@ function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** A preset, or one month as "m:YYYY-MM". */
 type Preset =
-  "today" | "yesterday" | "7d" | "30d" | "month" | "last_month" | "custom"
+  | "today"
+  | "yesterday"
+  | "7d"
+  | "30d"
+  | "month"
+  | "last_month"
+  | "custom"
+  | `m:${string}`
 
 const PRESETS: { value: Preset; label: string }[] = [
   { value: "today", label: "Today" },
@@ -55,9 +65,29 @@ const PRESETS: { value: Preset; label: string }[] = [
   { value: "custom", label: "Pick dates" },
 ]
 
+/** "2026-09" -> "September 2026". */
+const monthLabel = (month: string) =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  })
+
+/** A month's first and last day, the last no later than today. */
+function monthRange(month: string, today: string): [string, string] {
+  const first = `${month}-01`
+  const next = new Date(`${first}T00:00:00Z`)
+  next.setUTCMonth(next.getUTCMonth() + 1)
+  const last = addDays(next.toISOString().slice(0, 10), -1)
+  return [first, last > today && first <= today ? today : last]
+}
+
 /** The days a preset covers, counted from today; null for picked dates. */
 function presetRange(preset: Preset, today: string): [string, string] | null {
   const firstOfMonth = `${today.slice(0, 8)}01`
+  if (/^m:\d{4}-(0[1-9]|1[0-2])$/.test(preset)) {
+    return monthRange(preset.slice(2), today)
+  }
   switch (preset) {
     case "today":
       return [today, today]
@@ -91,14 +121,15 @@ function change(current: number, previous: number): number | null {
 
 /**
  * BitraHQ's Profit Analysis: funding, sales, supplier cost and profit for
- * any days, split by service and supplier, against the days just before.
- * Admins only. Days run midnight to midnight in the business time zone.
+ * any days, split by service and supplier, against the days just before, and
+ * month by month. The old site's sales are included once imported. Admins
+ * only. Days run midnight to midnight in the business time zone.
  */
 export function ProfitPage() {
   usePageTitle("Profit analysis")
   const [params, setParams] = useSearchParams()
   const preset = (params.get("range") ?? "today") as Preset
-  const custom = presetRange(preset, "2000-01-01") === null
+  const custom = preset === "custom"
   const pickedFrom = params.get("from")
   const pickedTo = params.get("to")
 
@@ -137,6 +168,17 @@ export function ProfitPage() {
       )
     return () => ctrl.abort()
   }, [preset, pickedFrom, pickedTo, tick])
+
+  // Every month so far, for the month picker and the table.
+  const [months, setMonths] = React.useState<ProfitMonth[]>([])
+  React.useEffect(() => {
+    const ctrl = new AbortController()
+    getProfitMonths(ctrl.signal)
+      .then((r) => setMonths(r.months))
+      // The report itself still works without them.
+      .catch(() => undefined)
+    return () => ctrl.abort()
+  }, [tick])
 
   // What the date boxes show: the picked days, else the ones on screen.
   const from = pickedFrom ?? data?.from ?? ""
@@ -254,6 +296,15 @@ export function ProfitPage() {
                   {p.label}
                 </option>
               ))}
+              {months.length > 0 && (
+                <optgroup label="A month">
+                  {months.map((m) => (
+                    <option key={m.month} value={`m:${m.month}`}>
+                      {monthLabel(m.month)}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </Select>
             {custom && (
               <>
@@ -313,6 +364,17 @@ export function ProfitPage() {
         >
           <Period report={data} />
 
+          {data.old && (
+            <Notice title="Includes the old site">
+              {num(data.old.orders)} order{data.old.orders === 1 ? "" : "s"} and{" "}
+              {num(data.old.deposits)} deposit
+              {data.old.deposits === 1 ? "" : "s"} here are from the old site.
+              Their naira is as recorded there; dollars are at ₦
+              {num(Number(data.old.ngn_per_usd))} per $1. The FX spread covers
+              this site's deposits only.
+            </Notice>
+          )}
+
           <Totals report={data} />
 
           {data.days > 1 && (
@@ -341,7 +403,8 @@ export function ProfitPage() {
               <span>
                 {r.label ?? `Supplier #${r.provider_id}`}{" "}
                 <span className="text-xs text-muted-foreground">
-                  {r.slug} · {serviceLabel(r.vertical ?? "")}
+                  {r.provider_id === null ? "Old site" : r.slug} ·{" "}
+                  {serviceLabel(r.vertical ?? "")}
                 </span>
               </span>
             )}
@@ -354,10 +417,16 @@ export function ProfitPage() {
               <span>
                 {r.description}{" "}
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  {r.service_key}
+                  {r.old
+                    ? `Old site · ${serviceLabel(r.vertical ?? "")}`
+                    : r.service_key}
                 </span>
               </span>
             )}
+          />
+          <MonthTable
+            months={months}
+            onPick={(month) => setRange(`m:${month}`)}
           />
           <CountedOrders
             key={`${data.from}:${data.to}`}
@@ -461,13 +530,18 @@ function CountedOrders({
       header: "Order",
       cell: (o) => (
         <div className="max-w-72 min-w-0">
-          <Link
-            to={`/orders/${o.uuid}`}
-            className="block truncate font-medium hover:text-primary"
-          >
-            {o.description}
-          </Link>
+          {o.old ? (
+            <p className="truncate font-medium">{o.description}</p>
+          ) : (
+            <Link
+              to={`/orders/${o.uuid}`}
+              className="block truncate font-medium hover:text-primary"
+            >
+              {o.description}
+            </Link>
+          )}
           <p className="truncate text-xs text-muted-foreground">
+            {o.old && "Old site · "}
             {serviceLabel(o.service)} · {o.supplier.label}
           </p>
         </div>
@@ -481,6 +555,10 @@ function CountedOrders({
           <Link to={`/users/${o.user.id}`} className="hover:text-primary">
             @{o.user.username}
           </Link>
+        ) : o.old ? (
+          <span className="text-muted-foreground">
+            {o.username ? `${o.username} (not imported)` : "Not imported"}
+          </span>
         ) : (
           <span className="text-muted-foreground">Deleted account</span>
         ),
@@ -492,6 +570,7 @@ function CountedOrders({
       cell: (o) => (
         <span className="tabular-nums">
           {usd(amt(o.sales))}
+          <OldNaira order={o} field="sales" />
           {amt(o.refunds) > 0 && (
             <span className="block text-[11px] text-muted-foreground">
               {usd(amt(o.refunds))} refunded
@@ -504,7 +583,12 @@ function CountedOrders({
       id: "cost",
       header: "Cost",
       align: "right",
-      cell: (o) => <span className="tabular-nums">{usd(amt(o.cost))}</span>,
+      cell: (o) => (
+        <span className="tabular-nums">
+          {usd(amt(o.cost))}
+          <OldNaira order={o} field="cost" />
+        </span>
+      ),
     },
     {
       id: "profit",
@@ -518,6 +602,7 @@ function CountedOrders({
           )}
         >
           {usd(amt(o.profit))}
+          <OldNaira order={o} field="profit" />
         </span>
       ),
     },
@@ -541,7 +626,7 @@ function CountedOrders({
         rows={rows}
         columns={columns}
         getKey={(o) => o.uuid}
-        rowHref={(o) => `/orders/${o.uuid}`}
+        rowHref={(o) => (o.old ? undefined : `/orders/${o.uuid}`)}
         caption="Orders counted"
         empty={{ title: "No orders in these days" }}
         server={{
@@ -561,6 +646,117 @@ function CountedOrders({
   )
 }
 
+/** The recorded naira under an old order's dollars. */
+function OldNaira({
+  order,
+  field,
+}: {
+  order: ProfitOrder
+  field: "sales" | "cost" | "profit"
+}) {
+  const local = order.local?.[field]
+  if (!local) return null
+  return (
+    <ApproxLocal
+      usd={0}
+      local={local}
+      className="block text-[11px] text-muted-foreground"
+    />
+  )
+}
+
+/** Every month side by side; a month's name opens its report above. */
+function MonthTable({
+  months,
+  onPick,
+}: {
+  months: ProfitMonth[]
+  onPick: (month: string) => void
+}) {
+  if (months.length === 0) return null
+  const money =
+    (usdAmount: ApiMoney | undefined, m: ProfitMonth) =>
+    (field: "sales" | "cost" | "profit" | "funding") => (
+      <td
+        className={cn(
+          "px-4 py-3 text-right tabular-nums",
+          amt(usdAmount) < 0 && "text-destructive"
+        )}
+      >
+        {usd(amt(usdAmount))}
+        <ApproxLocal
+          usd={amt(usdAmount)}
+          local={m.local?.[field]}
+          className="block text-[11px] text-muted-foreground"
+        />
+      </td>
+    )
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader
+        title="Month by month"
+        description="Every month so far. Choose one to see its details above."
+      />
+      <div className="scrollbar-thin overflow-x-auto">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className="bg-muted/50 text-xs text-muted-foreground">
+            <tr>
+              {[
+                "Month",
+                "Orders",
+                "Sales",
+                "Cost",
+                "Profit",
+                "Margin",
+                "Funding",
+              ].map((h, i) => (
+                <th
+                  key={h}
+                  scope="col"
+                  className={cn(
+                    "px-4 py-2.5 font-medium",
+                    i === 0 ? "text-left" : "text-right"
+                  )}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {months.map((m) => (
+              <tr key={m.month} className="hover:bg-muted/40">
+                <td className="px-4 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPick(m.month)
+                      window.scrollTo({ top: 0, behavior: "smooth" })
+                    }}
+                    className="font-medium hover:text-primary hover:underline"
+                  >
+                    {monthLabel(m.month)}
+                  </button>
+                </td>
+                <td className="px-4 py-3 text-right tabular-nums">
+                  {num(m.orders)}
+                </td>
+                {money(m.sales, m)("sales")}
+                {money(m.cost, m)("cost")}
+                {money(m.profit, m)("profit")}
+                <td className="px-4 py-3 text-right text-muted-foreground tabular-nums">
+                  {m.margin_pct === null ? "—" : `${m.margin_pct}%`}
+                </td>
+                {money(m.funding, m)("funding")}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
 function Totals({ report }: { report: ProfitReport }) {
   const t = report.totals
   const p = report.previous.totals
@@ -568,6 +764,7 @@ function Totals({ report }: { report: ProfitReport }) {
     {
       label: "Funding",
       icon: Banknote,
+      local: t.local?.funding,
       value: amt(t.funding),
       previous: amt(p.funding),
       note: `${num(t.deposits ?? 0)} deposit${t.deposits === 1 ? "" : "s"} credited`,
@@ -576,6 +773,7 @@ function Totals({ report }: { report: ProfitReport }) {
     {
       label: "Sales",
       icon: Receipt,
+      local: t.local?.revenue,
       value: amt(t.revenue),
       previous: amt(p.revenue),
       note: `${num(t.orders)} orders · ${usd(amt(t.refunds))} refunded`,
@@ -584,6 +782,7 @@ function Totals({ report }: { report: ProfitReport }) {
     {
       label: "Supplier cost",
       icon: Truck,
+      local: t.local?.cost,
       value: amt(t.cost),
       previous: amt(p.cost),
       note: "What we paid suppliers",
@@ -591,6 +790,7 @@ function Totals({ report }: { report: ProfitReport }) {
     {
       label: "Net profit",
       icon: PiggyBank,
+      local: t.local?.profit,
       value: amt(t.profit),
       previous: amt(p.profit),
       note: t.margin_pct === null ? "No sales" : `${t.margin_pct}% margin`,
@@ -617,6 +817,7 @@ function Totals({ report }: { report: ProfitReport }) {
               </p>
               <ApproxLocal
                 usd={c.value}
+                local={c.local}
                 className="block text-xs text-muted-foreground"
               />
               <p className="mt-1 text-xs text-muted-foreground">{c.note}</p>
@@ -657,7 +858,9 @@ function Totals({ report }: { report: ProfitReport }) {
       </div>
       <SpreadCard report={report} />
       <p className="text-xs text-muted-foreground">
-        Naira figures are approximate: today's market rate, without the spread.
+        {report.old
+          ? "Naira marked ≈ is partly approximate: this site's sales are at today's market rate, without the spread."
+          : "Naira figures are approximate: today's market rate, without the spread."}
       </p>
     </div>
   )
@@ -770,6 +973,7 @@ function Row({ name, r }: { name: React.ReactNode; r: ProfitTotals }) {
         {usd(amt(r.sales))}
         <ApproxLocal
           usd={amt(r.sales)}
+          local={r.local?.sales}
           className="block text-[11px] text-muted-foreground"
         />
       </td>
@@ -780,6 +984,7 @@ function Row({ name, r }: { name: React.ReactNode; r: ProfitTotals }) {
         {usd(amt(r.cost))}
         <ApproxLocal
           usd={amt(r.cost)}
+          local={r.local?.cost}
           className="block text-[11px] text-muted-foreground"
         />
       </td>
@@ -792,6 +997,7 @@ function Row({ name, r }: { name: React.ReactNode; r: ProfitTotals }) {
         {usd(profit)}
         <ApproxLocal
           usd={profit}
+          local={r.local?.profit}
           className="block text-[11px] text-muted-foreground"
         />
       </td>

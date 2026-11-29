@@ -14,6 +14,14 @@ export interface ApiMoney {
   currency: string
 }
 
+/**
+ * Naira the server worked out for a figure holding some of the old site's
+ * sales: that part exact, the rest (if any: "approximate") at today's rate.
+ */
+export interface LocalMoney extends ApiMoney {
+  approximate?: boolean
+}
+
 export interface Comparison<T> {
   current: T
   previous: T
@@ -62,6 +70,16 @@ export interface Dashboard {
     total_profit?: ApiMoney
     /** Every deposit credited to customer wallets, all time. Admins only. */
     total_wallet_funding?: ApiMoney
+    /**
+     * Sent to admins when the totals include the old site: their naira, or
+     * null when the panel shows another currency.
+     */
+    local?: Partial<
+      Record<
+        "total_revenue" | "total_profit" | "total_wallet_funding",
+        LocalMoney
+      >
+    > | null
   }
   series: SeriesPoint[]
   by_vertical?: VerticalShare[]

@@ -27,6 +27,21 @@ export const money = (n: number, currency: string) =>
     ? usd(n)
     : `${currency} ${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
+/** A recorded amount with its symbol and only the decimals it has: "₦7,540,013". */
+export function localMoney(n: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(n)
+  } catch {
+    return money(n, currency)
+  }
+}
+
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" })
 

@@ -26,6 +26,7 @@ import {
   getSupplierBalances,
   type AuditEntry,
   type Dashboard,
+  type LocalMoney,
   type SeriesPoint,
   type SupplierBalances,
 } from "@/lib/api/dashboard"
@@ -141,7 +142,7 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        description={`How the marketplace is performing, all time.${data ? ` Days run midnight to midnight, ${data.timezone ?? "UTC"} time.` : ""}`}
+        description={`How the marketplace is performing, all time.${data ? ` Days run midnight to midnight, ${data.timezone ?? "UTC"} time.` : ""}${data?.overview.local !== undefined ? " The totals include the old site; the charts show this site only." : ""}`}
       />
 
       {error && (
@@ -224,6 +225,7 @@ function StatCards({ data }: { data: Dashboard }) {
     label: string
     value: string
     usd?: number
+    local?: LocalMoney
     note: string
     icon: React.ElementType
   }[] = [
@@ -251,6 +253,7 @@ function StatCards({ data }: { data: Dashboard }) {
       label: "Total revenue",
       value: usd(Number(overview.total_revenue.amount)),
       usd: Number(overview.total_revenue.amount),
+      local: overview.local?.total_revenue,
       note: "All time, after refunds",
       icon: Banknote,
     })
@@ -260,6 +263,7 @@ function StatCards({ data }: { data: Dashboard }) {
       label: "Total funding",
       value: usd(Number(overview.total_wallet_funding.amount)),
       usd: Number(overview.total_wallet_funding.amount),
+      local: overview.local?.total_wallet_funding,
       note: "All wallet deposits credited, all time",
       icon: DollarSign,
     })
@@ -297,6 +301,7 @@ function StatCard({
   label,
   value,
   usd: usdValue,
+  local,
   note,
   icon: Icon,
   className,
@@ -304,6 +309,7 @@ function StatCard({
   label: string
   value: string
   usd?: number
+  local?: LocalMoney
   note: string
   icon: React.ElementType
   className?: string
@@ -324,6 +330,7 @@ function StatCard({
       {usdValue !== undefined && (
         <ApproxLocal
           usd={usdValue}
+          local={local}
           className="block text-xs text-muted-foreground"
         />
       )}

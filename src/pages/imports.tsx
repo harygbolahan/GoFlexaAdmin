@@ -45,7 +45,7 @@ import {
   type ImportRowGroup,
   type ImportRun,
 } from "@/lib/api/imports"
-import { dateTime, fileSize, money, num, usd } from "@/lib/format"
+import { calendarDay, dateTime, fileSize, money, num, usd } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 
 /*
@@ -72,7 +72,7 @@ const STAGE_LABEL: Record<string, string> = {
   queued: "Waiting for the background worker",
   reading: "Reading the file",
   users: "Checking customers",
-  history: "Copying earlier history",
+  history: "Copying earlier history and old sales",
 }
 
 export function ImportsPage() {
@@ -146,7 +146,7 @@ export function ImportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="User import"
-        description="Bring customers over from the old site: upload its database export, check the preview, then import. Their old passwords keep working."
+        description="Bring customers over from the old site: upload its database export, check the preview, then import. Their old passwords keep working, and the old sales join the profit analysis."
       />
 
       {error && (
@@ -495,7 +495,11 @@ function Summary({
     (t.results.skipped_invalid_email ?? 0) +
     (t.results.skipped_bad_password ?? 0) +
     (t.results.error ?? 0)
-  const historyTotal = t.history.funding + t.history.number + t.history.boosting
+  const historyTotal =
+    t.history.funding +
+    t.history.number +
+    t.history.boosting +
+    (t.history.data ?? 0)
   const done = run.imported
 
   const cards: StatCardItem[] = [
@@ -528,24 +532,39 @@ function Summary({
     {
       label: "Earlier history",
       value: num(historyTotal),
-      note: `${num(t.history.funding)} funding · ${num(t.history.number)} numbers · ${num(t.history.boosting)} boosting`,
+      note: `${num(t.history.funding)} funding · ${num(historyTotal - t.history.funding)} orders`,
       icon: History,
     },
   ]
 
+  // A newer export of customers already here: mainly new figures.
+  const updating = toImport === 0 && !!t.report
+
   const runImport = async () => {
     const ok = await confirm({
-      title: `Import ${num(toImport)} customers?`,
-      description: (
+      title: updating
+        ? "Update from this export?"
+        : `Import ${num(toImport)} customers?`,
+      description: updating ? (
+        <span>
+          Everyone in this file is already here. This replaces the old sales in
+          the profit analysis with the {num(t.report!.orders)} in this file, and
+          adds new history and bank accounts. A customer imported earlier
+          without an opening balance is credited one if they have a balance in
+          this file.
+        </span>
+      ) : (
         <span>
           This creates {num(toCreate)} accounts
           {toMerge > 0 &&
             `, adds ${num(toMerge)} customers to the accounts they already have here`}
           , credits {usd(Number(t.balances.usd_credited))} in opening balances
           at ₦{run.ngn_per_usd} per $1, links {num(t.accounts.linked)} old bank
-          accounts and copies {num(historyTotal)} history records. It can't be
-          undone. Make sure the old site is in maintenance so no balance changes
-          after this export.
+          accounts and copies {num(historyTotal)} history records
+          {t.report &&
+            `, and loads ${num(t.report.orders)} old sales into the profit analysis (replacing any loaded before)`}
+          . It can't be undone. Make sure the old site is in maintenance so no
+          balance changes after this export.
         </span>
       ),
       confirmLabel: "Import",
@@ -605,6 +624,32 @@ function Summary({
           />
         </SectionCard>
       </div>
+      {t.report && (
+        <SectionCard
+          title="Old sales for the profit analysis"
+          description="Every completed order and deposit in the file, by the old site's own rules, including those of skipped customers. Check a month against its Profit Analysis after importing."
+        >
+          <DetailList
+            items={[
+              [
+                "Days",
+                t.report.first_day && t.report.last_day
+                  ? `${calendarDay(t.report.first_day)} to ${calendarDay(t.report.last_day)}`
+                  : "None",
+              ],
+              ["Completed orders", num(t.report.orders)],
+              ["Sales", naira(t.report.sales_ngn)],
+              ["Supplier cost", naira(t.report.cost_ngn)],
+              ["Profit", naira(t.report.profit_ngn)],
+              ["Funding", naira(t.report.funding_ngn)],
+              [
+                "Rate for dollar figures",
+                `₦${t.report.ngn_per_usd} per $1 (Settings → User import)`,
+              ],
+            ]}
+          />
+        </SectionCard>
+      )}
       {done ? (
         <Notice title="Imported">
           {num(toImport)} customers were imported
@@ -628,7 +673,8 @@ function Summary({
             onClick={runImport}
             disabled={toImport === 0 && !t.results.already_imported}
           >
-            <CheckCircle2 /> Import {num(toImport)} customers
+            <CheckCircle2 />{" "}
+            {updating ? "Update" : `Import ${num(toImport)} customers`}
           </Button>
         </div>
       )}
@@ -712,7 +758,7 @@ function RowsTable({ run }: { run: ImportRun }) {
       cell: (r) => (
         <span className="text-xs text-muted-foreground tabular-nums">
           {num(r.funding_count)} funding · {num(r.number_count)} numbers ·{" "}
-          {num(r.boosting_count)} boosting
+          {num(r.boosting_count)} boosting · {num(r.data_count ?? 0)} data
         </span>
       ),
     },

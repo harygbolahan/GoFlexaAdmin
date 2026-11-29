@@ -59,9 +59,10 @@ interface DataTableProps<T> {
   selection?: RowSelection
   /**
    * Clicking anywhere on a row (outside its links, buttons and boxes) opens
-   * this page; Ctrl/⌘-click or middle-click opens it in a new tab.
+   * this page; Ctrl/⌘-click or middle-click opens it in a new tab. A row
+   * with no page of its own gives undefined.
    */
-  rowHref?: (row: T) => string
+  rowHref?: (row: T) => string | undefined
 }
 
 /** Rows-per-page choices in every table footer. */
@@ -145,6 +146,7 @@ export function DataTable<T>({
     if ((e.target as HTMLElement).closest(INTERACTIVE)) return
     if (window.getSelection()?.toString()) return
     const href = rowHref(row)
+    if (!href) return
     if (e.ctrlKey || e.metaKey || e.button === 1) {
       window.open(href, "_blank", "noopener")
       return
@@ -346,7 +348,7 @@ export function DataTable<T>({
                 }
                 className={cn(
                   "transition-colors hover:bg-muted/40",
-                  rowHref && "cursor-pointer",
+                  rowHref?.(row) && "cursor-pointer",
                   selection?.selected.has(getKey(row)) && "bg-primary/5"
                 )}
               >
