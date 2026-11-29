@@ -17,6 +17,7 @@ export type ImportStatus =
 
 export type ImportResult =
   | "imported"
+  | "merged"
   | "already_imported"
   | "skipped_existing_email"
   | "skipped_duplicate_email"

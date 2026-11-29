@@ -59,6 +59,7 @@ const naira = (amount: string | number) => money(Number(amount), "NGN")
 
 const RESULT_TONE: Record<ImportResult, BadgeTone> = {
   imported: "success",
+  merged: "success",
   already_imported: "info",
   skipped_existing_email: "warning",
   skipped_duplicate_email: "warning",
@@ -485,7 +486,9 @@ function Summary({
   const toast = useToast()
   const confirm = useConfirm()
   const t = run.totals!
-  const toImport = t.results.imported ?? 0
+  const toCreate = t.results.imported ?? 0
+  const toMerge = t.results.merged ?? 0
+  const toImport = toCreate + toMerge
   const skipped =
     (t.results.skipped_existing_email ?? 0) +
     (t.results.skipped_duplicate_email ?? 0) +
@@ -499,9 +502,14 @@ function Summary({
     {
       label: done ? "Customers imported" : "Customers to import",
       value: num(toImport),
-      note: t.results.already_imported
-        ? `${num(t.results.already_imported)} were already here`
-        : `of ${num(t.rows_read)} in the file`,
+      note:
+        [
+          toMerge > 0 && `${num(toMerge)} into existing accounts`,
+          t.results.already_imported &&
+            `${num(t.results.already_imported)} were already here`,
+        ]
+          .filter(Boolean)
+          .join(" · ") || `of ${num(t.rows_read)} in the file`,
       icon: Users,
     },
     {
@@ -530,9 +538,11 @@ function Summary({
       title: `Import ${num(toImport)} customers?`,
       description: (
         <span>
-          This creates their accounts, credits{" "}
-          {usd(Number(t.balances.usd_credited))} in opening balances at ₦
-          {run.ngn_per_usd} per $1, links {num(t.accounts.linked)} old bank
+          This creates {num(toCreate)} accounts
+          {toMerge > 0 &&
+            `, adds ${num(toMerge)} customers to the accounts they already have here`}
+          , credits {usd(Number(t.balances.usd_credited))} in opening balances
+          at ₦{run.ngn_per_usd} per $1, links {num(t.accounts.linked)} old bank
           accounts and copies {num(historyTotal)} history records. It can't be
           undone. Make sure the old site is in maintenance so no balance changes
           after this export.
@@ -813,7 +823,13 @@ function PastImports({
             </span>
             <span className="flex items-center gap-3 text-muted-foreground">
               {r.totals && (
-                <span>{num(r.totals.results.imported ?? 0)} customers</span>
+                <span>
+                  {num(
+                    (r.totals.results.imported ?? 0) +
+                      (r.totals.results.merged ?? 0)
+                  )}{" "}
+                  customers
+                </span>
               )}
               <span>{dateTime(r.finished_at ?? r.started_at)}</span>
               <Button variant="ghost" size="sm" onClick={() => onOpen(r)}>
