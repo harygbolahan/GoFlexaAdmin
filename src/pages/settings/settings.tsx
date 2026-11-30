@@ -841,6 +841,20 @@ function SettingRow({
         invalid={Boolean(error)}
       />
     )
+  } else if (f.control === "code") {
+    control = (
+      <Textarea
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={Boolean(error)}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        rows={Math.min(Math.max(text.split("\n").length, 6), 18)}
+        placeholder="<!-- Paste the code here -->"
+        className="font-mono text-[12px]"
+      />
+    )
   } else if (f.editor && s.type === "json") {
     control = (
       <JsonEditor
@@ -971,6 +985,22 @@ function SettingRow({
       <div className="grid gap-x-8 gap-y-2 py-3.5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         {info}
         <div className="space-y-1.5">{body}</div>
+      </div>
+    )
+  }
+
+  if (f.control === "code") {
+    // Code needs the full width to be readable.
+    return (
+      <div className="space-y-3 py-3.5">
+        {info}
+        <Field
+          label={f.label}
+          error={error}
+          className="[&>span:first-child]:sr-only"
+        >
+          {control}
+        </Field>
       </div>
     )
   }

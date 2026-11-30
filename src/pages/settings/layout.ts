@@ -10,6 +10,7 @@ import {
   Mail,
   Palette,
   Phone,
+  Radar,
   Rocket,
   Send,
   ShieldCheck,
@@ -37,7 +38,7 @@ export interface FieldLayout {
   /** Replaces the API description when it reads badly in a form. */
   hint?: string
   /** A special editor instead of the one the type implies. */
-  control?: "palette" | "timezone"
+  control?: "palette" | "timezone" | "code"
   /** A friendly editor for a JSON setting, instead of the raw text box. */
   editor?: FieldEditor
   /** Turning this switch off asks for confirmation first (shown in the dialog). */
@@ -1324,6 +1325,111 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
             unit: "min",
           },
           { key: "telegram.base_url", label: "Bot API base URL" },
+        ],
+      },
+    ],
+  },
+  {
+    slug: "tracking",
+    label: "Tracking & pixels",
+    description:
+      "Ad and analytics pixels on the customer site: Meta, TikTok, Google, Snapchat, X, Pinterest and custom code.",
+    icon: Radar,
+    sections: [
+      {
+        title: "Meta (Facebook & Instagram)",
+        description:
+          "One pixel covers both Facebook and Instagram ads. Sends PageView, CompleteRegistration, Purchase (wallet deposit, with the amount) and PlaceOrder (custom event).",
+        fields: [
+          { key: "tracking.meta_enabled", label: "Load the Meta Pixel" },
+          { key: "tracking.meta_id", label: "Pixel ID" },
+        ],
+      },
+      {
+        title: "TikTok",
+        description:
+          "Sends page views, CompleteRegistration, CompletePayment (wallet deposit) and PlaceAnOrder.",
+        fields: [
+          { key: "tracking.tiktok_enabled", label: "Load the TikTok Pixel" },
+          { key: "tracking.tiktok_id", label: "Pixel ID" },
+        ],
+      },
+      {
+        title: "Google Analytics 4",
+        description:
+          "Sends page views, sign_up, purchase (wallet deposit) and place_order.",
+        fields: [
+          { key: "tracking.ga4_enabled", label: "Load Google Analytics" },
+          { key: "tracking.ga4_id", label: "Measurement ID" },
+        ],
+      },
+      {
+        title: "Google Ads",
+        description:
+          "Create one conversion action per event in Google Ads, then paste its label (the part after the “/” in send_to). An empty label sends nothing for that event.",
+        fields: [
+          { key: "tracking.google_ads_enabled", label: "Load the Google Ads tag" },
+          { key: "tracking.google_ads_id", label: "Conversion ID" },
+          { key: "tracking.google_ads_signup_label", label: "Sign-up label" },
+          { key: "tracking.google_ads_deposit_label", label: "Deposit label" },
+          { key: "tracking.google_ads_order_label", label: "Order label" },
+        ],
+      },
+      {
+        title: "Google Tag Manager",
+        description:
+          "For tags managed in GTM. The site pushes virtual_page_view, sign_up, purchase and place_order to the dataLayer for your triggers. Don't also add GA4 above if GTM already loads it, or visits count twice.",
+        fields: [
+          { key: "tracking.gtm_enabled", label: "Load Tag Manager" },
+          { key: "tracking.gtm_id", label: "Container ID" },
+        ],
+      },
+      {
+        title: "Snapchat",
+        description: "Sends PAGE_VIEW, SIGN_UP and PURCHASE (wallet deposit).",
+        fields: [
+          { key: "tracking.snapchat_enabled", label: "Load the Snap Pixel" },
+          { key: "tracking.snapchat_id", label: "Pixel ID" },
+        ],
+      },
+      {
+        title: "X (Twitter)",
+        description:
+          "Page views need only the pixel ID. For conversions, create an event in X Events Manager and paste its event ID; an empty one sends nothing for that event.",
+        fields: [
+          { key: "tracking.x_enabled", label: "Load the X Pixel" },
+          { key: "tracking.x_id", label: "Pixel ID" },
+          { key: "tracking.x_signup_event_id", label: "Sign-up event ID" },
+          { key: "tracking.x_deposit_event_id", label: "Deposit event ID" },
+          { key: "tracking.x_order_event_id", label: "Order event ID" },
+        ],
+      },
+      {
+        title: "Pinterest",
+        description: "Sends page visits, signup and checkout (wallet deposit).",
+        fields: [
+          { key: "tracking.pinterest_enabled", label: "Load the Pinterest Tag" },
+          { key: "tracking.pinterest_id", label: "Tag ID" },
+        ],
+      },
+      {
+        title: "Custom code",
+        description:
+          "For any other platform. This code runs in every visitor's browser on every page, so only paste code from the ad platform itself and never code someone sent you. It loads once per visit: page changes inside the site don't reload it.",
+        fields: [
+          { key: "tracking.custom_enabled", label: "Add the custom code" },
+          {
+            key: "tracking.custom_head_code",
+            label: "Code for the <head>",
+            control: "code",
+            hint: "Most platforms' base code goes here. Up to 5,000 characters.",
+          },
+          {
+            key: "tracking.custom_body_code",
+            label: "Code for the end of <body>",
+            control: "code",
+            hint: "Only if the platform says to put it in the body. Up to 5,000 characters.",
+          },
         ],
       },
     ],

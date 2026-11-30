@@ -16,6 +16,7 @@ import {
   type LucideIcon,
   Percent,
   Plug,
+  Radar,
   RefreshCcw,
   Rocket,
   ScrollText,
@@ -34,6 +35,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Highlight this item while the URL starts with any of these. */
   match?: string[]
+  /** …but not while it starts with any of these (they have their own item). */
+  except?: string[]
   /** Needs the backend's `admin` role (assistants can't open it). */
   adminOnly?: boolean
   /** A live count shown next to the label. */
@@ -163,6 +166,13 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Settings",
         icon: Settings,
         match: ["/settings"],
+        except: ["/settings/tracking"],
+        adminOnly: true,
+      },
+      {
+        to: "/settings/tracking",
+        label: "Tracking & pixels",
+        icon: Radar,
         adminOnly: true,
       },
       {
@@ -207,6 +217,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export function isNavActive(item: NavItem, pathname: string): boolean {
   if (item.to === "/") return pathname === "/"
-  const prefixes = item.match ?? [item.to]
-  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  const under = (p: string) => pathname === p || pathname.startsWith(`${p}/`)
+  if (item.except?.some(under)) return false
+  return (item.match ?? [item.to]).some(under)
 }
