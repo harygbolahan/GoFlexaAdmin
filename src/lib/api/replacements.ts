@@ -96,6 +96,25 @@ export async function listReplacements(
   return { ...page, canRefund }
 }
 
+/**
+ * One claim and whether this staff member may refund. There's no single-claim
+ * endpoint, so it's found by its order (the list searches by order UUID).
+ */
+export async function getReplacement(
+  id: number,
+  orderUuid: string,
+  signal?: AbortSignal
+): Promise<{ claim: Replacement | null; canRefund: boolean }> {
+  const page = await listReplacements(
+    { view: "all", q: orderUuid, per_page: 100 },
+    signal
+  )
+  return {
+    claim: page.data.find((r) => r.id === id) ?? null,
+    canRefund: page.canRefund,
+  }
+}
+
 export interface ResolveInput {
   action: ReplacementAction
   /** The replacement account, for "replace". */

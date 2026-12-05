@@ -30,7 +30,12 @@ import { StatusBadge } from "@/components/ui/status"
 import { useToast } from "@/components/ui/toast"
 import { ApiError, errorMessage } from "@/lib/api/client"
 import { usePublicConfig } from "@/lib/api/config"
-import { getOrder, orderNumber, type AdminOrderDetail } from "@/lib/api/orders"
+import {
+  listOrders,
+  orderNumber,
+  type AdminOrder,
+} from "@/lib/api/orders"
+import { OrderPanel } from "@/components/order-panel"
 import {
   announceSupportChange,
   assignTicket,
@@ -52,7 +57,7 @@ import {
   useCategoryLabel,
 } from "@/pages/support/tickets"
 import { useStaff } from "@/pages/support/staff"
-import { dateTime, fullDateTime, money } from "@/lib/format"
+import { dateTime, fullDateTime } from "@/lib/format"
 import { usePageTitle } from "@/lib/hooks"
 import { cn } from "@/lib/utils"
 
@@ -166,6 +171,10 @@ function TicketDetail({
     ? ticket.assigned_to.full_name || `@${ticket.assigned_to.username}`
     : null
 
+  // The order the customer linked, or one staff pick from their history.
+  const [picked, setPicked] = React.useState<string | null>(null)
+  const orderUuid = ticket.order_uuid ?? picked
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -254,6 +263,19 @@ function TicketDetail({
             )}
           </SectionCard>
 
+          {orderUuid && (
+            <OrderPanel
+              key={orderUuid}
+              uuid={orderUuid}
+              title={
+                orderUuid === ticket.order_uuid
+                  ? "Order they're asking about"
+                  : "Order from their history"
+              }
+              onClear={picked ? () => setPicked(null) : undefined}
+            />
+          )}
+
           {closed ? (
             <SectionCard title="Ticket closed">
               <p className="text-sm text-muted-foreground">
@@ -300,7 +322,13 @@ function TicketDetail({
             </div>
           </SectionCard>
 
-          {ticket.order_uuid && <RelatedOrder uuid={ticket.order_uuid} />}
+          {!ticket.order_uuid && (
+            <CustomerOrders
+              userId={ticket.user.id}
+              current={picked}
+              onPick={setPicked}
+            />
+          )}
 
           <SectionCard title="Details">
             <DetailList
@@ -588,59 +616,67 @@ function ReplyBox({
 
 /* ------------------------------- Related order ------------------------------ */
 
-function RelatedOrder({ uuid }: { uuid: string }) {
-  const [order, setOrder] = React.useState<AdminOrderDetail | null>(null)
+/** For tickets the customer didn't link to an order: their latest ones. */
+function CustomerOrders({
+  userId,
+  current,
+  onPick,
+}: {
+  userId: number
+  current: string | null
+  onPick: (uuid: string | null) => void
+}) {
+  const [orders, setOrders] = React.useState<AdminOrder[] | null>(null)
   const [failed, setFailed] = React.useState(false)
 
   React.useEffect(() => {
     const ctrl = new AbortController()
-    getOrder(uuid, ctrl.signal)
-      .then(setOrder)
+    listOrders({ user_id: userId, sort: "newest", per_page: 8 }, ctrl.signal)
+      .then((page) => setOrders(page.data))
       .catch(() => !ctrl.signal.aborted && setFailed(true))
     return () => ctrl.abort()
-  }, [uuid])
+  }, [userId])
 
   return (
-    <SectionCard title="Related order">
-      {order ? (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <Link
-              to={`/orders/${order.uuid}`}
-              className="font-semibold text-primary hover:underline"
-            >
-              #{orderNumber(order.uuid)}
-            </Link>
-            <StatusBadge status={order.status} />
-          </div>
-          <p className="text-sm text-muted-foreground">{order.description}</p>
-          <p className="text-[13px] tabular-nums">
-            {money(
-              Number(order.total_price.amount),
-              order.total_price.currency
-            )}
-            {order.refunded && (
-              <span className="text-muted-foreground">
-                {" "}
-                · refunded{" "}
-                {money(Number(order.refunded.amount), order.refunded.currency)}
-              </span>
-            )}
-            <span className="text-muted-foreground">
-              {" "}
-              · {dateTime(order.created_at)}
-            </span>
+    <SectionCard
+      title="Their recent orders"
+      description="No order was linked. Pick one to see it here."
+    >
+      {orders === null ? (
+        failed ? (
+          <p className="text-sm text-muted-foreground">
+            Couldn't load their orders.
           </p>
-        </div>
-      ) : failed ? (
-        <Link
-          to={`/orders/${uuid}`}
-          className="text-sm font-medium text-primary hover:underline"
-        >
-          Order #{orderNumber(uuid)}
-        </Link>
+        ) : (
+          <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        )
+      ) : orders.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No orders yet.</p>
       ) : (
-        <Loader2 className="size-4 animate-spin text-muted-foreground" />
+        <ul className="-mx-2 space-y-0.5">
+          {orders.map((o) => (
+            <li key={o.uuid}>
+              <button
+                type="button"
+                onClick={() => onPick(o.uuid === current ? null : o.uuid)}
+                className={cn(
+                  "flex w-full items-start justify-between gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted",
+                  o.uuid === current && "bg-muted"
+                )}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-medium">
+                    #{orderNumber(o.uuid)} · {o.description}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {dateTime(o.created_at)}
+                  </span>
+                </span>
+                <StatusBadge status={o.status} />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </SectionCard>
   )

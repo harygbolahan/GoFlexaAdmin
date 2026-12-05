@@ -28,6 +28,7 @@ import { WebhooksPage } from "@/pages/deposits/webhooks"
 import { TicketsListPage } from "@/pages/support/tickets"
 import { TicketDetailPage } from "@/pages/support/ticket-detail"
 import { ReplacementsPage } from "@/pages/support/replacements"
+import { ReplacementDetailPage } from "@/pages/support/replacement-detail"
 import { ApiAccessPage } from "@/pages/api-access"
 import { ImportsPage } from "@/pages/imports"
 import { ProviderDetailPage } from "@/pages/providers/provider-detail"
@@ -111,6 +112,7 @@ export function App() {
           <Route path="support" element={<TicketsListPage />} />
           <Route path="support/:uuid" element={<TicketDetailPage />} />
           <Route path="accounts/replacements" element={<ReplacementsPage />} />
+          <Route path="accounts/replacements/:id" element={<ReplacementDetailPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="lab" element={<LabPage />} />
