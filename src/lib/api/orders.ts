@@ -235,6 +235,8 @@ export type CredentialStatus =
 
 export interface AccountDetails {
   listing: string | null
+  /** The supplier's full text, including the steps to log in. */
+  description?: string | null
   quantity: number
   delivered: number
   warranty_until: string | null

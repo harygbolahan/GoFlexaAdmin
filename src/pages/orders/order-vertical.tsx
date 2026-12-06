@@ -10,6 +10,7 @@ import {
   QrCode,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ProductDetails } from "@/components/product-details"
 import { Badge, Field, Input, Segmented, Textarea } from "@/components/ui/kit"
 import { useConfirm } from "@/components/ui/modal"
 import {
@@ -597,6 +598,15 @@ function AccountCard({
           </ul>
         )}
       </SectionCard>
+
+      {d.description && (
+        <SectionCard
+          title="Product details"
+          description="What the customer reads, including how to log in to these accounts."
+        >
+          <ProductDetails text={d.description} />
+        </SectionCard>
+      )}
     </>
   )
 }
