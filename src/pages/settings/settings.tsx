@@ -24,7 +24,9 @@ import {
 import { useConfirm } from "@/components/ui/modal"
 import { Notice, PageHeader } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
+import { useAuth } from "@/auth/auth"
 import { ApiError, errorMessage } from "@/lib/api/client"
+import { isOwner, isSupplierUrlSetting } from "@/lib/owner"
 import { resetPublicConfig } from "@/lib/api/config"
 import {
   BRAND_ASSET_ACCEPT,
@@ -47,8 +49,10 @@ import {
   groupLayout,
   labelFromName,
   type FieldLayout,
+  type SectionLayout,
 } from "./layout"
 import { JsonEditor, cleanJson, isWideEditor } from "./json-controls"
+import { XConversionsCheckPanel } from "./x-conversions-check"
 
 /* --------------------------------- Shared ---------------------------------- */
 
@@ -383,9 +387,14 @@ function GroupForm({
   const layout = groupLayout(group)
   const label = layout?.label ?? labelFromName(group)
   usePageTitle(`${label} settings`, !embedded)
+  const owner = isOwner(useAuth().user)
   const settings = React.useMemo(
-    () => (embedded ? allSettings.filter(embedded.match) : allSettings),
-    [allSettings, embedded]
+    () =>
+      (embedded ? allSettings.filter(embedded.match) : allSettings).filter(
+        // Supplier base URLs are the owner's to see and change.
+        (s) => owner || !isSupplierUrlSetting(s.key)
+      ),
+    [allSettings, embedded, owner]
   )
   const toast = useToast()
   const confirm = useConfirm()
@@ -411,6 +420,7 @@ function GroupForm({
       title: string
       description?: string
       fields: PlacedField[]
+      tool?: SectionLayout["tool"]
     }[] = []
     for (const section of layout?.sections ?? []) {
       const fields = section.fields.flatMap((f) => {
@@ -726,6 +736,9 @@ function GroupForm({
               />
             ))}
           </div>
+          {section.tool === "x-conversions-check" && (
+            <XConversionsCheckPanel unsaved={dirty} />
+          )}
         </Card>
       ))}
     </div>

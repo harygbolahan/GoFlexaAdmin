@@ -18,7 +18,9 @@ import {
 } from "@/components/ui/kit"
 import { Notice, PageHeader, SubNav } from "@/components/ui/page"
 import { useToast } from "@/components/ui/toast"
+import { useAuth } from "@/auth/auth"
 import { ApiError, errorMessage } from "@/lib/api/client"
+import { isOwner } from "@/lib/owner"
 import {
   getAirtimeOverview,
   presetService,
@@ -404,6 +406,8 @@ const ENDPOINTS: {
 export function VtuEndpointsPage() {
   usePageTitle("VTU endpoints")
   const toast = useToast()
+  // Each supplier's base URL is the owner's to change; others edit paths only.
+  const owner = isOwner(useAuth().user)
   const [settings, setSettings] = React.useState<Setting[] | null>(null)
   const [values, setValues] = React.useState<Record<string, string>>({})
   const [providers, setProviders] = React.useState<AdminProvider[]>([])
@@ -439,7 +443,10 @@ export function VtuEndpointsPage() {
   const save = async (slug: string) => {
     setSaving(slug)
     setErrors({})
-    const names = ["base_url", ...ENDPOINTS.map((e) => e.name)]
+    const names = [
+      ...(owner ? ["base_url"] : []),
+      ...ENDPOINTS.map((e) => e.name),
+    ]
       .map((n) => `${slug}_${n}`)
       .filter((n) => setting(n))
     const changed: Record<string, SettingValue> = {}
@@ -555,17 +562,19 @@ export function VtuEndpointsPage() {
                   }
                 />
                 <div className="space-y-3 px-5 pb-5">
-                  <PathField
-                    name={`${slug}_base_url`}
-                    label="Base URL"
-                    hint="e.g. https://example.com/api"
-                    setting={setting(`${slug}_base_url`)}
-                    value={values[`${slug}_base_url`] ?? ""}
-                    error={errors[`${slug}_base_url`]}
-                    onChange={(v) =>
-                      setValues((x) => ({ ...x, [`${slug}_base_url`]: v }))
-                    }
-                  />
+                  {owner && (
+                    <PathField
+                      name={`${slug}_base_url`}
+                      label="Base URL"
+                      hint="e.g. https://example.com/api"
+                      setting={setting(`${slug}_base_url`)}
+                      value={values[`${slug}_base_url`] ?? ""}
+                      error={errors[`${slug}_base_url`]}
+                      onChange={(v) =>
+                        setValues((x) => ({ ...x, [`${slug}_base_url`]: v }))
+                      }
+                    />
+                  )}
                   {ENDPOINTS.filter(
                     (e) => !e.suppliers || e.suppliers.includes(slug)
                   ).map((e) => {

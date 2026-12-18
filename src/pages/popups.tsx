@@ -11,6 +11,7 @@ import {
   deletePopup,
   FREQUENCIES,
   listPopups,
+  PLACEMENTS,
   updatePopup,
   type Popup,
   type PopupInput,
@@ -25,6 +26,7 @@ const EMPTY: PopupInput = {
   button_text: null,
   button_url: null,
   frequency: "daily",
+  placement: "dashboard",
   sort_order: 0,
   is_active: true,
   starts_at: null,
@@ -142,7 +144,7 @@ export function PopupsPanel() {
     <div className="space-y-6">
       <PageHeader
         title="Popups"
-        description="Messages that pop up over the customer dashboard. You choose the text, an optional button, how long they run and how often each customer sees them."
+        description="Messages that pop up over the customer dashboard or the public landing page. You choose where, the text, an optional button, how long they run and how often each customer sees them."
         actions={
           <Button onClick={() => setEditing("new")}>
             <Plus /> Add popup
@@ -178,6 +180,7 @@ export function PopupsPanel() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={STATUS[p.status].tone}>{STATUS[p.status].label}</Badge>
                     <Badge tone="brand">{p.frequency_label}</Badge>
+                    <Badge tone="info">{p.placement_label}</Badge>
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
                     Seen by {p.viewers} {p.viewers === 1 ? "customer" : "customers"}
@@ -246,6 +249,7 @@ function PopupDialog({
         button_text: existing.button_text,
         button_url: existing.button_url,
         frequency: existing.frequency,
+        placement: existing.placement,
         sort_order: existing.sort_order,
         is_active: existing.is_active,
         starts_at: existing.starts_at,
@@ -343,6 +347,37 @@ function PopupDialog({
           Customers always get a <span className="font-medium">Dismiss</span> button
           too. Leave the button empty to show Dismiss only.
         </p>
+
+        <fieldset className="space-y-2 sm:col-span-2">
+          <legend className="mb-1 text-sm font-medium">Where does it show?</legend>
+          {PLACEMENTS.map((pl) => (
+            <label
+              key={pl.value}
+              className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors",
+                form.placement === pl.value && "border-primary bg-primary/5"
+              )}
+            >
+              <input
+                type="radio"
+                name="popup-placement"
+                checked={form.placement === pl.value}
+                onChange={() => set("placement", pl.value)}
+                className="accent-[var(--primary)]"
+              />
+              <span className="font-medium">{pl.label}</span>
+              <span className="text-xs text-muted-foreground">{pl.note}</span>
+            </label>
+          ))}
+          {errors.placement && <p className="text-xs text-destructive">{errors.placement}</p>}
+          {form.placement !== "dashboard" && (
+            <p className="text-xs text-muted-foreground">
+              On the landing page visitors have no account, so each browser remembers what it
+              has shown: "Every visit" means once per browser session, and "Only once" means
+              once per browser.
+            </p>
+          )}
+        </fieldset>
 
         <fieldset className="space-y-2 sm:col-span-2">
           <legend className="mb-1 text-sm font-medium">How often does each customer see it?</legend>

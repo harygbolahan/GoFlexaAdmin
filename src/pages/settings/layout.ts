@@ -49,6 +49,8 @@ export interface SectionLayout {
   title: string
   description?: string
   fields: FieldLayout[]
+  /** A tool shown under the fields. */
+  tool?: "x-conversions-check"
 }
 
 export interface GroupLayout {
@@ -1403,6 +1405,23 @@ export const SETTINGS_LAYOUT: GroupLayout[] = [
           { key: "tracking.x_deposit_event_id", label: "Deposit event ID" },
           { key: "tracking.x_order_event_id", label: "Order event ID" },
         ],
+      },
+      {
+        title: "X Conversions API",
+        description:
+          "The server also sends sign-ups, deposits and orders to X, so X still counts them when an ad blocker or the browser's privacy settings stop the pixel. It uses the pixel ID and event IDs above; X counts each conversion once even when both send it. Customers are matched by their hashed email, the X ad they clicked and their IP address and browser.",
+        fields: [
+          {
+            key: "tracking.x_conversions_enabled",
+            label: "Send conversions from the server",
+          },
+          {
+            key: "tracking.x_conversions_token",
+            label: "Access token",
+            hint: "In X Events Manager: Install Pixel → Conversions API → Generate access token. Treat it like a password.",
+          },
+        ],
+        tool: "x-conversions-check",
       },
       {
         title: "Pinterest",

@@ -88,3 +88,24 @@ export function uploadBrandAsset(asset: BrandAsset, file: File) {
     body,
   })
 }
+
+/** One X event as the check found it. */
+export interface XEventCheck {
+  event_id: string | null
+  status: "ok" | "wrong" | "not_set" | "unknown"
+  message: string
+}
+
+export interface XConversionsCheck {
+  ok: boolean
+  enabled: boolean
+  message: string
+  events: Record<"signup" | "deposit" | "order", XEventCheck>
+}
+
+/**
+ * Checks the saved X pixel ID, Conversions API token and event IDs against X.
+ * Records nothing in X.
+ */
+export const checkXConversions = () =>
+  api<XConversionsCheck>("/admin/tracking/x/check", { method: "POST" })

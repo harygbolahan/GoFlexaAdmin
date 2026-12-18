@@ -47,12 +47,14 @@ import {
   usePricingRules,
 } from "@/components/pricing/override-dialog"
 import { OverrideCell, overridesLink } from "@/components/pricing/override-cell"
+import { useAuth } from "@/auth/auth"
 import {
   ApiError,
   errorMessage,
   fieldErrors,
   type PageMeta,
 } from "@/lib/api/client"
+import { isOwner } from "@/lib/owner"
 import {
   BULK_MAX,
   bulkHideServices,
@@ -165,6 +167,8 @@ function useQueuedPolling(queued: boolean, refresh: () => void) {
 
 export function PanelsPage() {
   usePageTitle("Boosting panels")
+  // A panel needs an API URL, and that is the owner's to set.
+  const owner = isOwner(useAuth().user)
   const navigate = useNavigate()
   const toast = useToast()
   const confirm = useConfirm()
@@ -369,9 +373,11 @@ export function PanelsPage() {
         title="Boosting"
         description="SMM panels behind the boosting catalogue. Any panel that speaks the standard SMM API can be added here."
         actions={
-          <Button onClick={() => setDialog({ panel: null })}>
-            <Plus /> Add panel
-          </Button>
+          owner && (
+            <Button onClick={() => setDialog({ panel: null })}>
+              <Plus /> Add panel
+            </Button>
+          )
         }
       />
       <SubNav items={SUBNAV} />
@@ -480,6 +486,8 @@ function PanelDialog({
 }) {
   const open = state !== null
   const editing = state?.panel ?? null
+  // The API URL is the owner's to set; other admins edit everything else.
+  const owner = isOwner(useAuth().user)
   const [name, setName] = React.useState("")
   const [url, setUrl] = React.useState("")
   const [key, setKey] = React.useState("")
@@ -527,7 +535,7 @@ function PanelDialog({
   const save = async () => {
     const found: PanelErrors = {}
     if (!name.trim()) found.name = "Enter a name only staff will see."
-    if (!/^https:\/\/\S+\.\S+/.test(url.trim()))
+    if (owner && !/^https:\/\/\S+\.\S+/.test(url.trim()))
       found.url = "Enter the full https:// API URL."
     if (!/^[A-Z]{3}$/.test(code))
       found.currency = "Use the 3-letter code, e.g. USD."
@@ -539,7 +547,7 @@ function PanelDialog({
 
     const input: Partial<PanelInput> = {
       name: name.trim(),
-      api_url: url.trim(),
+      ...(owner && { api_url: url.trim() }),
       currency: code,
       is_enabled: enabled,
     }
@@ -635,13 +643,15 @@ function PanelDialog({
             />
           </Field>
         </div>
-        <Field label="API URL" error={errors.url}>
-          <Input
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            aria-invalid={Boolean(errors.url)}
-          />
-        </Field>
+        {owner && (
+          <Field label="API URL" error={errors.url}>
+            <Input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              aria-invalid={Boolean(errors.url)}
+            />
+          </Field>
+        )}
         <Field
           label="API key"
           error={errors.key}
